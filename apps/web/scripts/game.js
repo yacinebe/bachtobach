@@ -4,6 +4,7 @@ import { levels, worlds } from "./levels.js";
 import { loadSongs } from "./songs.js";
 import { isOpen, loadProgress, recordResult, starsOf, updateUnlockAll } from "./progress.js";
 import { accuracy, COUNT_IN, createRhythmRun, DRILL_SPEEDS, nextDrillStep, pass, rhythmStars, strike } from "./rhythm.js";
+import { CLEF, drawMelody, xAt } from "./stave.js";
 import { rollSvg, starsHtml } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
@@ -17,6 +18,8 @@ const NAMES = {
   none: { button: "No names", of: () => "" },
 };
 
+const VIEWS = { falling: "Falling notes", stave: "Sheet music" };
+
 const MIN_BPM = 40;
 const MAX_BPM = 220;
 
@@ -29,6 +32,7 @@ const isLocked = !mySong && !unlockAll && !isOpen(progress, worlds, level.id);
 
 let mode = readSetting("mode", MODES, "normal");
 let names = readSetting("names", NAMES, "letters");
+let view = readSetting("view", VIEWS, "falling");
 let bpm = level.bpm;
 let drill = null; // while practising the hard bit: { phrase, step }
 let run = newRun();
@@ -137,7 +141,9 @@ function flash(midi, className) {
 
 /* -------------------------------------------------------------- Note lane */
 
-const blocks = [];
+const blocks = []; // falling notes
+const staveNotes = []; // the same notes on the stave
+let melody; // the stave drawing
 let pxPerBeat = 60;
 
 function buildLane() {
@@ -159,6 +165,39 @@ function buildLane() {
   });
 }
 
+const PLAYHEAD = 90;
+
+function buildStave() {
+  melody = drawMelody(level.notes, isBlack);
+  const { svg, top, bottom } = melody;
+  const lines = [0, 10, 20, 30, 40].map((y) => `<path class="staff" d="M-4000 ${y}H8000"/>`).join("");
+  $("stave").setAttribute("viewBox", `0 ${top} 340 ${bottom - top}`);
+  $("stave").innerHTML = `${lines}<rect class="playhead" x="${PLAYHEAD - 13}" y="${top}" width="26" height="${bottom - top}" rx="8"/>
+    <g id="score_notes">${svg}</g><rect class="cover" x="-4000" y="${top}" width="4046" height="${bottom - top}"/>
+    ${lines.replaceAll("H8000", "H46")}<g transform="translate(24 0)">${CLEF}</g>`;
+  staveNotes.push(...document.querySelectorAll("[data-note]"));
+}
+
+/** Set or clear a class on a note, in both views. */
+function mark(index, name, on = true) {
+  blocks[index].classList.toggle(name, on);
+  staveNotes[index].classList.toggle(name, on);
+}
+
+/** Bring a beat to the keyboard, and to the marker on the stave. */
+function scrollTo(beat) {
+  $("strip").style.transform = `translateY(${beat * pxPerBeat}px)`;
+  $("score_notes").style.transform = `translateX(${PLAYHEAD - xAt(level.notes, melody, beat)}px)`;
+}
+
+function renderView() {
+  $("strip").toggleAttribute("hidden", view !== "falling");
+  $("stave").toggleAttribute("hidden", view !== "stave");
+  for (const guide of document.querySelectorAll(".guide")) guide.hidden = view !== "falling";
+  $("view").textContent = VIEWS[view];
+  $("view").setAttribute("aria-label", `View: ${VIEWS[view]}`);
+}
+
 function layoutLane() {
   // Tall enough for the shortest note to hold its name.
   const shortest = Math.min(...level.notes.map((n) => n.beats));
@@ -172,11 +211,11 @@ function layoutLane() {
 
 function showPosition(index) {
   const note = level.notes[Math.min(index, level.notes.length - 1)];
-  $("strip").style.transform = `translateY(${note.start * pxPerBeat}px)`;
-  blocks.forEach((block, i) => {
-    block.classList.remove("missed");
-    block.classList.toggle("done", i < index);
-    block.classList.toggle("current", i === index);
+  scrollTo(note.start);
+  level.notes.forEach((_, i) => {
+    mark(i, "missed", false);
+    mark(i, "done", i < index);
+    mark(i, "current", i === index);
   });
 }
 
@@ -203,7 +242,10 @@ function renderNames() {
   $("names").setAttribute("aria-label", `Note names: ${NAMES[names].button}`);
   $("names").hidden = hidden;
   for (const [midi, { element }] of keys) element.querySelector("span").textContent = shown.of(toPitch(midi));
-  level.notes.forEach((note, i) => (blocks[i].textContent = shown.of(note.pitch)));
+  level.notes.forEach((note, i) => {
+    blocks[i].textContent = shown.of(note.pitch);
+    staveNotes[i].lastElementChild.textContent = shown.of(note.pitch);
+  });
 }
 
 /* -------------------------------------------------------------------- Play */
@@ -244,7 +286,7 @@ function playInTime(midi) {
     return render("Not now!", "bad");
   }
   flash(midi, "right");
-  blocks[event.index].classList.add("done");
+  mark(event.index, "done");
   render(event.type === "perfect" ? "Perfect!" : event.late ? "Good, a bit late" : "Good, a bit early", "good");
 }
 
@@ -256,9 +298,10 @@ function startMusic() {
   beat = zero - COUNT_IN - 0.5;
   let last = null;
   let ticked = Math.floor(beat);
-  blocks.forEach((block, i) => {
-    block.classList.remove("missed", "current");
-    block.classList.toggle("done", run.judged[i] === "skipped");
+  level.notes.forEach((_, i) => {
+    mark(i, "missed", false);
+    mark(i, "current", false);
+    mark(i, "done", run.judged[i] === "skipped");
   });
   $("game").classList.add("moving");
 
@@ -268,7 +311,7 @@ function startMusic() {
     const elapsed = last === null || now - last > 500 ? 0 : (now - last) / 1000;
     last = now;
     beat += (elapsed * bpm) / 60;
-    $("strip").style.transform = `translateY(${beat * pxPerBeat}px)`;
+    scrollTo(beat);
 
     if (Math.floor(beat) > ticked) {
       ticked = Math.floor(beat);
@@ -278,7 +321,7 @@ function startMusic() {
     }
 
     const lost = pass(run, beat, bpm);
-    for (const index of lost) blocks[index].classList.add("missed");
+    for (const index of lost) mark(index, "missed");
     if (lost.length) render("Missed", "bad");
     if (run.status === "finished") {
       stopMusic();
@@ -517,6 +560,11 @@ function listenToInput() {
     endDrill();
     restart();
   });
+  $("view").addEventListener("click", () => {
+    view = view === "falling" ? "stave" : "falling";
+    saveSetting("view", view);
+    renderView();
+  });
   $("names").addEventListener("click", () => {
     const all = Object.keys(NAMES);
     names = all[(all.indexOf(names) + 1) % all.length];
@@ -549,7 +597,9 @@ function start() {
 
   buildPiano();
   buildLane();
+  buildStave();
   layoutLane();
+  renderView();
   renderNames();
   render();
   listenToInput();

@@ -155,7 +155,71 @@ h1 {
   opacity: 0.6;
 }
 
+/* The same notes as sheet music */
+#stave {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #f7f4ec;
+  color: #17181f;
+  fill: currentColor;
+}
+
+#score_notes {
+  transition: transform 0.18s ease-out;
+}
+
+#stave .line,
+#stave .ledger,
+#stave .staff,
+#stave .clef,
+#stave .open {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+#stave .staff {
+  stroke: #8b8878;
+  stroke-width: 0.8;
+}
+
+#stave .thick,
+#stave .clef,
+#stave .open {
+  stroke-width: 2.4;
+}
+
+#stave .cover {
+  fill: #f7f4ec;
+}
+
+#stave .playhead {
+  fill: color-mix(in srgb, var(--world) 45%, #f7f4ec);
+}
+
+#stave text {
+  font-size: 11px;
+  text-anchor: middle;
+}
+
+#stave .small {
+  font-size: 9px;
+}
+
+#stave g.done {
+  opacity: 0.3;
+}
+
+#stave g.missed {
+  color: #c2184b;
+  opacity: 1;
+}
+
 /* In Rhythm mode the lane follows the music, frame by frame. */
+#game.moving #score_notes,
 #game.moving #strip {
   transition: none;
 }
