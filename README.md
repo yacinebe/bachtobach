@@ -18,7 +18,7 @@ song needs the internet.
 - **Practise the hard bit**: after a run, the phrase you missed most comes back slowly, then faster.
 - **Unlock all levels** with one button on the level page, or earn them with stars.
 - **Chosen once**: mode, speed, easy version, note names and view are set on the level page and used for every song.
-- **Falling notes or sheet music**, with C D E, Do Ré Mi or no names.
+- **Falling notes or sheet music** with bars, key and time signatures, and with C D E, Do Ré Mi or no names.
 - **Easy version** of any level with quick notes or black keys.
 - **Challenge a friend** with a link that holds your score, and the song if it is one of yours.
 - **Fix a note** in a song the engine made.
@@ -80,7 +80,8 @@ size and the picture are worked out from the melody. The tests check that the le
 |---|---|
 | `levels.js` | The level catalogue |
 | `engine.js`, `rhythm.js` | Rules: notes, scoring, modes, stars, clock, timing |
-| `easy.js`, `stave.js` | The easy version and the sheet music of a melody |
+| `easy.js` | The easy version of a melody |
+| `score.js`, `stave.js` | Sheet music: key, bars and spelling, and the drawing |
 | `edit.js`, `editor.js` | Changing a melody, and the page for it |
 | `challenge.js` | Links with a score to beat |
 | `progress.js` | Saved stars and unlocking |

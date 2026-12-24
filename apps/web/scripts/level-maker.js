@@ -73,7 +73,9 @@ export function buildLevel(answer) {
   if (!Array.isArray(phrases) || !phrases.every((p) => Array.isArray(p) && p.every((bar) => typeof bar === "string"))) {
     throw new BadMelody("phrases must be a list of phrases, each one a list of bars written as strings.");
   }
-  checkBars(phrases, answer.beatsPerBar);
+  const bar = answer.beatsPerBar;
+  checkBars(phrases, bar);
+  const first = parsePiece(phrases.flat()[0] ?? "").beats;
 
   // Long phrases are cut in two at a bar line, so a mistake never costs too much.
   const pieces = phrases.filter((p) => p.length).flatMap(splitPhrase).map((bars) => bars.join(" "));
@@ -105,6 +107,8 @@ export function buildLevel(answer) {
     confidence: ["high", "medium", "low"].includes(answer.confidence) ? answer.confidence : "low",
     source: /^https:\/\/\S+$/.test(answer.source) ? answer.source.slice(0, 500) : "",
     piece,
+    bar,
+    pickup: first < bar - 0.06 ? first : 0,
   };
 }
 
