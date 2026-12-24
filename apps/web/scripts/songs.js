@@ -17,7 +17,7 @@ function readRaw(storage) {
 }
 
 /** Fill in what the game needs. Returns null for anything that is not a playable level. */
-function hydrate(song) {
+export function hydrate(song) {
   try {
     if (!TEXTS.every((name) => typeof song[name] === "string") || !/^my-/.test(song.id)) return null;
     const { notes, beats } = parsePiece(song.piece);

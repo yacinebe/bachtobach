@@ -148,7 +148,7 @@ function splitPhrase(bars) {
 }
 
 /** Semitones to move the melody by: fewest black keys, then closest to the original key, around the middle of the piano. */
-function bestShift(notes) {
+export function bestShift(notes) {
   const midis = notes.map((n) => n.midi);
   let best = { shift: 0, cost: Infinity };
   for (let shift = -6; shift <= 5; shift++) {

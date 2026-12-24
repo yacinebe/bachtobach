@@ -422,6 +422,22 @@ fieldset small {
   margin: 0;
 }
 
+#intro_challenge,
+#result_challenge {
+  color: var(--star);
+}
+
+#result_challenge input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 2px solid #5b5e70;
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px system-ui, sans-serif;
+}
+
 #result dt {
   color: var(--muted);
   font-size: 15px;
