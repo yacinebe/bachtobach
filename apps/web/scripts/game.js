@@ -1,617 +1,399 @@
-//Global Declarations
-
-var pianoSampler, part, notesPlayed;
-var keyLogger = [];
-var currentLevelIndex = 0;
-var currentLevel = levels[currentLevelIndex];
-var pieceIndex = 0;
-var microDelay = true;
-var scoreLog = [], scoreSheet = [];
-var resultsLog = [];
-var score = 0;
-var message;
-var keyshown = false;
-Tone.Transport.bpm.value = 140;
-
-//Dom initialization
-
-document.addEventListener("DOMContentLoaded", () => {
-
-  displayPiano(5);
-  document.getElementById("piano").addEventListener("mousedown", reactToMouseDown);
-  document.getElementById("piano").addEventListener("mouseup", reactToMouseUp);
-  document.getElementById("piece_button").addEventListener("click", playPiece);
-  //document.getElementById("start_button").addEventListener("click", moveToNextLevel);
-  pianoSampler = new Tone.Sampler(pianoSample, () => console.log("All samples loaded")).toMaster();
-  console.log(currentLevel);
-  loadLevel(currentLevel);
-
-});
-
-/*------------------------------------------------------Dom-related functions ---------------------------------------------------------*/
-
-function loadLevel(level) {
-
-
-
-  if (document.getElementById("level_text")) document.getElementById("level_text").remove();
-  if (document.getElementById("title_text")) document.getElementById("title_text").remove();
-
-  level = document.createElement("p");
-  level.id = "title_text";
-  level.textContent = currentLevel.title;
-
-  title = document.createElement("p");
-  title.id = "level_text";
-  title.textContent = currentLevel.levelNumber;
-
-  titleAndLevel = document.createElement("div");
-  titleAndLevel.id = "title_and_level";
-
-  document.getElementById("banner").insertBefore(titleAndLevel, document.getElementById("buttons_container"));
-  document.getElementById("title_and_level").append(title);
-  document.getElementById("title_and_level").append(level);
-
-
-
-  // document.getElementById("banner").insertBefore(level, title);
-
-
-  displayTempo();
-
-  document.getElementById("plus").addEventListener("click", increaseTempo);
-  document.getElementById("minus").addEventListener("click", decreaseTempo);
-
-  document.getElementById("main_picture").src = currentLevel.picture;
-  document.getElementById("main_text_1").textContent = currentLevel.mainText1;
-  document.getElementById("main_text_2").textContent = currentLevel.mainText2;
-  document.getElementById("main_text_3").textContent = currentLevel.mainText3;
-
-  if (document.getElementsByClassName("outcome")) { [...document.getElementsByClassName("outcome")].forEach(x => x.remove()) };
-  if (document.querySelector("#game_outcomes button")) { document.querySelector("#game_outcomes button").remove() };
-  if (level.pictureWidth) { document.getElementById("main_picture").style.width = level.pictureWidth; }
-  if (document.getElementById("footer_bar")) document.getElementById("footer_bar").remove();
-  if (document.getElementById("progress_bar")) document.getElementById("progress_bar").remove();
-  if (document.getElementsByClassName("message")) [...document.getElementsByClassName("message")].forEach(x => x.remove());
-
-
-  pieceIndex = 0;
-
-  //Preparing the progress bar
-
-  progressBar = document.createElement("div");
-  progressBar.id = "progress_bar";
-  document.getElementById("game_outcomes").append(progressBar);
-
-  // Preparing the message panel
-
-
-  message = document.createElement("div");
-  message.classList.add("message");
-  message.innerHTML = "Let's start!";
-
-  document.getElementById("game_outcomes").append(message);
-
-
-  //Preparing the footer with the three elements
-
-  footerBar = document.createElement("div");
-  footerBar.id = "footer_bar";
-
-  scoreField = document.createElement("footer");
-  scoreField.id = "score";
-  scoreField.innerHTML = "Score: 0 pts"
-
-  chronoField = document.createElement("footer");
-  chronoField.id = "chrono";
-  chronoField.innerHTML = currentLevel.counter + 1 + " sec";
-
-
-  nextNote = document.createElement("footer");
-  nextNote.id = "next_note";
-  nextNote.innerHTML = "Next: " + currentLevel.piece[pieceIndex].note + "<br> Click to show/hide keys";
-  nextNote.addEventListener("click", toggleKeys);
-
-  footerBar.append(scoreField);
-
-  footerBar.append(nextNote);
-  footerBar.append(chronoField);
-  document.getElementById("game_outcomes").append(footerBar);
-
-  if (currentLevelIndex == 0) toggleKeys();
-
-  loadPiece();
-  startChrono();
-
-}
-
-function moveToNextLevel() {
-
-  stopChrono();
-  currentLevelIndex = currentLevelIndex + 1;
-  console.log(currentLevelIndex);
-  currentLevel = levels[currentLevelIndex];
-  loadLevel(currentLevel);
-
-}
-
-function moveToLowerLevel() {
-
-  currentLevelIndex = currentLevelIndex - 1;
-  console.log(currentLevelIndex);
-
-  currentLevel = levels[currentLevelIndex];
-  loadLevel(currentLevel);
-
-}
-
-function displayPiano(numberOfOctaves, startKey, endKey) {
-
-  let octaveElement = '<div class="white_key border_adjust_right" > </div> <div class="black_key"> </div> <div class="white_key border_adjust_right border_adjust_left"> </div> <div class="black_key"> </div> <div class="white_key border_adjust_left"> </div> <div class="white_key border_adjust_right"> </div> <div class="black_key"> </div> <div class="white_key border_adjust_left border_adjust_right"> </div> <div class="black_key"> </div> <div class="white_key border_adjust_right border_adjust_left"> </div> <div class="black_key"> </div> <div class="white_key border_adjust_left"> </div>';
-
-  let octaveContainer = '<div class="piano_octave"> </div>'
-
-  for (let counterOfOctaves = 1; counterOfOctaves <= numberOfOctaves; counterOfOctaves++) {
-
-    newOctave = document.createElement("div");
-    newOctave.classList.add("piano_octave");
-    newOctave.id = "Octave " + (counterOfOctaves + 1);
-    newOctave.innerHTML = octaveElement;
-
-    [...newOctave.getElementsByClassName("white_key")].forEach((key, index) => { key.id = indexKeyMappingWhite[index] + (counterOfOctaves + 1) });
-    [...newOctave.getElementsByClassName("black_key")].forEach((key, index) => { key.id = indexKeyMappingBlack[index] + (counterOfOctaves + 1) });
-
-    document.getElementById("piano").append(newOctave);
-  }
-
-}
-
-function reactToMouseDown(evt) {
-
-  pressedKey = evt.target;
-
-  if (evt.target.id == "B6") { score = 1; moveToNextLevel(); }
-  if (evt.target.id == "C2") { score = 1; moveToLowerLevel(); }
-
-  playSound(convertSharpToMusicNotation(evt.target.id));
-  compareNotesWithPiece(pressedKey.id, currentLevel.piece);
-
-  //For debugging purposes
-  let keyPlayed = {};
-  keyPlayed.note = evt.target.id;
-  keyPlayed.duration = null;
-  keyPlayed.time = null;
-  keyLogger.push(keyPlayed);
-
-
-
-}
-
-function reactToMouseUp(evt) {
-
-  pressedKey = evt.target;
-  releaseSound();
-
-}
-
-function flashKey(key, color, timing) {
-
-  if (color) {
-
-    root = document.documentElement;
-    if (color == "green") root.style.setProperty('--key-color', 'rgb(45, 175, 103)');
-    else if (color == "red") root.style.setProperty('--key-color', 'rgb(255, 0, 74)');
-  }
-
-  keyToAnimateClasses = document.getElementById(key).classList;
-  allKeysWithAnimations = document.querySelector(".heartbeat");
-  if (allKeysWithAnimations) { allKeysWithAnimations.classList.remove("heartbeat") };
-
-  if (microDelay) {
-    setTimeout(() => {
-      keyToAnimateClasses.add("heartbeat");
-    }, 100)
-
-  }
-  else keyToAnimateClasses.add("heartbeat");
-
-  // [...document.getElementsByClassName("heartbeat")].forEach(x => x.classList.remove("heartbeat"));
-
-}
-
-function displayGameOutcomes(outcome) {
-
-  console.log(outcome);
-
-  //New outcome elements to add depending on result action - We differentiate between progress (red and green squares) and sucess (messages)
-
-  let newProgressOutcome = document.createElement("p");
-  newProgressOutcome.classList.add(outcomes[outcome].className);
-  newProgressOutcome.classList.add("progress");
-  //newProgressOutcome.classList.add("outcome");
-
-  let newSuccessOutcome = document.createElement("p");
-  newSuccessOutcome.classList.add(outcomes[outcome].className);
-  newSuccessOutcome.classList.add("outcome");
-
-  //An additional outcome in case of "Perfect"
-
-  optionalPerfectOutcome = document.createElement("p");
-  optionalPerfectOutcome.classList.add("perfect");
-  optionalPerfectOutcome.classList.add("outcome");
-  optionalPerfectOutcome.innerHTML = "PERFEEEECT! YOU MADE ZERO MISTAKES";
-
-  //Selecting the outcome area
-
-  gameOutcomesElement = document.getElementById("game_outcomes");
-  progressBar = document.getElementById("progress_bar");
-
-  //First case is when the player succeeds
-
-  if (outcome == "levelPassed" || outcome == "levelPassedWithPerfect") {
-
-    currentLevel.state = "finished";
-
-    //We clean the outcome area first to display the 'Win' message
-
-    if (document.getElementsByClassName("note_success")) [...document.getElementsByClassName("note_success")].forEach(x => x.remove());
-    if (document.getElementsByClassName("note_failure")) [...document.getElementsByClassName("note_failure")].forEach(x => x.remove());
-    document.getElementById("progress_bar").remove();
-    document.getElementById("footer_bar").remove();
-    [...document.getElementsByClassName("message")].forEach(x => x.remove());
-
-    //THe outcome to display includes a success text
-
-    newSuccessOutcome.textContent = currentLevel.successText;
-    // If we pass with perfect we display the optional perfect one
-    if (outcome == "levelPassedWithPerfect") { gameOutcomesElement.append(optionalPerfectOutcome); }
-
-    //We display the game sucess outcome
-
-    gameOutcomesElement.append(newSuccessOutcome);
-
-    //And finally we add a button to move to the next level
-
-    nextLevelButton = document.createElement("button");
-    nextLevelButton.textContent = "Move to next level >>";
-    nextLevelButton.addEventListener("click", moveToNextLevel);
-    gameOutcomesElement.append(nextLevelButton);
-
-  }
-
-  else if ((outcome === "noteSuccess") || (outcome === "combo5") || (outcome === "combo10") && (currentLevel.state != "finished")) {
-
-    for (let counter = 0; counter < Math.floor(100 / currentLevel.piece.length); counter++) {
-
-      let duplicate = newProgressOutcome.cloneNode();
-      progressBar.append(duplicate);
-
-    }
-
-  }
-
-  else if ((outcome === "tooHigh") || (outcome === "tooLow") && (currentLevel.state != "finished")) {
-
-    if (document.getElementsByClassName("progress")) {
-
-      [...document.getElementsByClassName("progress")].forEach(x => x.remove());
-
-    }
-  }
-
-}
-
-/*------------------------------------------------------Sound-related functions ---------------------------------------------------------*/
-
-function initializeSound(e) {
-
-
-  if (Tone.context.state !== 'running') {
-    Tone.context.resume();
-  }
-
-  // updateTime();
-
-}
-
-function playSound(note) {
-
-  // console.log("Attacking note " + note);
-  Tone.Transport.pause();
-
-  if (document.getElementById("piece_button").innerHTML = "Pause") togglePlayToPause();
-
-  //if (document.getElementById("piece_button").innerHTML == "Pause") document.getElementById("piece_button").innerHTML == "Play";
-  //document.getElementById("piece_button_image").src = "http://localhost:3000/images/play.png";
-
-  pianoSampler.triggerAttack(convertMusicNotationToSharp(note));
-
-}
-
-function releaseSound() {
-  pianoSampler.triggerRelease();
-}
-
-function loadPiece() {
-
-  Tone.Transport.cancel();
-  Tone.Transport.stop();
-  document.getElementById("piece_button").innerHTML = "Play";
-
-  //document.getElementById("piece_button_image").src = "http://localhost:3000/images/play.png";
-
-  playSubPieceEvents = [];
-
-  currentLevel.piece.forEach((subPiece, index) => {
-
-    playSubPieceEvents.push(function playSubPiece(time) {
-
-      flashKey(document.getElementById(convertSharpToMusicNotation(subPiece.note)).id, "green");
-      console.log("playing note " + convertSharpToMusicNotation(subPiece.note) + " at " + Tone.Transport.seconds);
-      pianoSampler.triggerAttackRelease(subPiece.note, subPiece.duration, time);
-
-      if (index == currentLevel.piece.length - 1) {
-        setTimeout(() => console.log("waiting"), 1000); handleEndOfPiece()
-      };
-
-    });
-
-
-
-
-  });
-
-
-
-  currentLevel.piece.forEach((subPiece, index) => Tone.Transport.scheduleOnce(playSubPieceEvents[index], subPiece.time));
-  //  Tone.Transport.scheduleOnce(handleEndOfPiece, Tone.Time(currentLevel.piece[currentLevel.piece.length - 1].time) + Tone.Time("+8n"));
-
-
-}
-
-function handleEndOfPiece() {
-
-  console.log("handling end of piece at " + Tone.Transport.seconds);
-
-  //  document.getElementById("piece_button_image").src = "http://localhost:3000/images/play.png";
-  document.getElementById("piece_button").innerHTML = "Play";
-  Tone.Transport.cancel();
-  loadPiece();
-
-}
-
-
-function playPiece() {
-
-  console.log("From " + Tone.Transport.state);
-
-
-
-  if (Tone.context.state !== 'running') Tone.context.resume();
-
-  if (Tone.Transport.state == "stopped") Tone.Transport.start();
-  else if (Tone.Transport.state == "started") Tone.Transport.pause();
-  else if (Tone.Transport.state == "paused") Tone.Transport.start();
-
-  if (document.getElementById("piece_button").innerHTML == "Play") { console.log("Playing"); document.getElementById("piece_button").innerHTML = "Pause"; }
-  else if (document.getElementById("piece_button").innerHTML == "Pause") { console.log("Pausing"); document.getElementById("piece_button").innerHTML = "Play"; }
-
-  //if ((document.getElementById("piece_button_image")).src == "http://localhost:3000/images/pause.png") document.getElementById("piece_button_image").src = "http://localhost:3000/images/play.png";
-  //else if ((document.getElementById("piece_button_image")).src == "http://localhost:3000/images/play.png") document.getElementById("piece_button_image").src = "http://localhost:3000/images/pause.png";
-
-
-  console.log("To " + Tone.Transport.state);
-
-
-}
-
-function convertSharpToMusicNotation(note) {
-
-  if (note.includes("#")) { newNote = note.replace("#", "sharp"); return newNote; } else return note;
-
-}
-
-function convertMusicNotationToSharp(note) {
-
-
-  if (note.includes("sharp")) { newNote = note.replace("sharp", "#"); return newNote; } else return note;
-}
-
-
-
-function compareNotesWithPiece(notePlayed, currentPiece) {
-
-  //The note played is right
-
-  if (convertMusicNotationToSharp(notePlayed) == currentLevel.piece[pieceIndex].note) {
-
-
-    //...and the piece is over
-
-    if (pieceIndex == (currentLevel.piece.length - 1)) {
-
-      if (resultsLog.reduce((accumulator, currentValue) => accumulator = accumulator * (currentValue[0] === "noteSuccess"), true) == 1) status = "levelPassedWithPerfect"
-      else status = "levelPassed";
-
-
-      displayGameOutcomes(status);
-      scoreSheet[currentLevelIndex] = score;
-
-      score = 0;
-      resultsLog = [];
-
-    }
-
-    //...and the piece is still going on
-
-    else {
-
-
-      status = "noteSuccess";
-
-      flashKey(notePlayed, "green");
-
-      resultsLog.push([status, pieceIndex]);
-      if ((checkCombo(resultsLog) % 10 == 0) && (resultsLog.length > 0)) { status = "combo10"; resultsLog[resultsLog.length - 1][0] = "combo10"; }
-      else if ((checkCombo(resultsLog) % 5 == 0) && (resultsLog.length > 0)) { console.log("combo4"); status = "combo5"; resultsLog[resultsLog.length - 1][0] = "combo5"; }
-
-      computeScoreAndMessage(status);
-      pieceIndex++;
-      displayResults(status, score, message);
-    }
-  }
-
-  else if (Tone.Frequency(currentLevel.piece[pieceIndex].note) < Tone.Frequency(convertMusicNotationToSharp(notePlayed))) {
-
-    status = "tooHigh";
-    computeScoreAndMessage(status);
-
-    flashKey(notePlayed, "red");
-
-    resultsLog.push([status, pieceIndex]);
-    pieceIndex = 0;
-    displayResults(status, score, message);
-
-  }
-
-  else {
-
-    status = "tooLow";
-    computeScoreAndMessage(status);
-
-    flashKey(notePlayed, "red");
-
-    resultsLog.push([status, pieceIndex]);
-    pieceIndex = 0;
-    displayResults(status, score, message);
-  }
-
-}
-
-function checkCombo(log) {
-
-  //Find the first non sucess elemnt starting from the end
-
-  let indexOfFirstFail = 0;
-
-  for (index = log.length - 1; index >= 0; index--) {
-
-    if ((log[index][0] != "noteSuccess") && (log[index][0] != "combo5") && (log[index][0] != "combo10")) {
-
-      indexOfFirstFail = index;
-      break;
-    }
-
-  }
-
-  if (indexOfFirstFail > 0) comboIndex = log.length - 1 - indexOfFirstFail; else comboIndex = log.length;
-  return comboIndex;
-
-}
-
-
-
-
-function displayResults(status, score, message) {
-
-
-  displayGameOutcomes(status);
-  displayScore(score);
-  displayMessage(message, status);
-  document.getElementById("next_note").innerHTML = "Next: " + currentLevel.piece[pieceIndex].note + "<br> Click to show/hide keys";
-
-}
-
-
-
-function computeScoreAndMessage(status) {
-
-  if (status === "noteSuccess") { score++; message = "Well Done!"; }
-  if (status === "tooHigh") { score--; message = "Too High!"; }
-  if (status === "tooLow") { score--; message = "Too Low!"; }
-  if (status === "flawless") { score = score * 2; message = "PERFECT!!!"; }
-
-  if (status === "combo3") { score = score + 3; message = "X3 COMBO!"; }
-  if (status === "combo5") { score = score + 5; message = "X5 COMBO!"; }
-  if (status === "combo10") { score = score + 10; message = "X10 COMBO!"; }
-
-}
-
-
-function displayScore(score) {
-
-  document.getElementById("score").innerHTML = "Score: " + score + " pts";
-
-}
-
-function displayMessage(message, status) {
-
-  document.getElementsByClassName("message")[0].innerHTML = message;
-  document.getElementsByClassName("message")[0].id = status;
-
-  /* if ((message != "combo5" && message != "combo10")) document.getElementsByClassName("message")[0].id = status;
-  else if (status == "combo5") document.getElementsByClassName("message")[0].id = "combo5";
-  else if (status == "combo10") document.getElementsByClassName("message")[0].id = "combo10"; */
-
-}
-
-
-function displayTempo() {
-  document.getElementById("tempo").innerHTML = Tone.Transport.bpm.value.toFixed(0) + " bpm";
-
-}
-
-function increaseTempo() { Tone.Transport.bpm.value = Tone.Transport.bpm.value + 10; displayTempo() }
-function decreaseTempo() { Tone.Transport.bpm.value = Tone.Transport.bpm.value - 10; displayTempo() }
-
-function startChrono() {
-
-
-
-  intervalId = setInterval(() => { displayChrono(currentLevel.counter); currentLevel.counter--; }, 1000);
-
-}
-
-
-function stopChrono() {
-
-  clearInterval(intervalId);
-}
-
-function displayChrono(counter) {
-
-  if ((counter >= 0) && document.getElementById("chrono")) document.getElementById("chrono").innerHTML = counter + " sec";
+import { loadPiano, noteOff, noteOn, setTempo, startPlayback, stopPlayback } from "./audio.js";
+import { createRun, isBlack, keyRange, MODES, multiplier, press, starsFor, tick, toPitch, twoStarMistakes } from "./engine.js";
+import { levels, worlds } from "./levels.js";
+import { isOpen, loadProgress, recordResult, starsOf, updateUnlockAll } from "./progress.js";
+import { rollSvg, starsHtml } from "./view.js";
+
+const $ = (id) => document.getElementById(id);
+
+const NAMES = {
+  letters: { button: "C D E", of: (pitch) => pitch.replace(/\d/, "") },
+  solfege: {
+    button: "Do Ré Mi",
+    of: (pitch) => pitch.replace(/\d/, "").replace(/[A-G]/, (l) => ({ C: "Do", D: "Ré", E: "Mi", F: "Fa", G: "Sol", A: "La", B: "Si" })[l]),
+  },
+  none: { button: "No names", of: () => "" },
 };
 
-function togglePlayToPause() {
+const MIN_BPM = 40;
+const MAX_BPM = 220;
 
-  if (document.getElementById("piece_button").innerHTML == "Play") document.getElementById("piece_button").innerHTML = "Pause";
-  else if (document.getElementById("piece_button").innerHTML == "Pause") document.getElementById("piece_button").innerHTML = "Play";
+const wanted = new URLSearchParams(location.search).get("level");
+const progress = loadProgress(window.localStorage);
+const level = levels.find((l) => l.id === wanted) ?? levels.find((l) => !starsOf(progress, l.id)) ?? levels[0];
+const unlockAll = updateUnlockAll(window.localStorage, location.search);
+const isLocked = !unlockAll && !isOpen(progress, worlds, level.id);
 
+let mode = readSetting("mode", MODES, "normal");
+let names = readSetting("names", NAMES, "letters");
+let bpm = level.bpm;
+let run = createRun(level, mode);
+let clock = null; // interval id, running from the first note to the end
+let listening = false;
+
+const keys = new Map(); // midi -> { element, left, width } with positions in %
+const shortcuts = new Map(); // KeyboardEvent.code -> midi
+
+function readSetting(name, allowed, fallback) {
+  try {
+    const value = localStorage.getItem(`bachtobach.${name}`);
+    return Object.hasOwn(allowed, value) ? value : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
-
-function toggleKeys() {
-
-
-  if (!keyshown) {
-    [...document.getElementsByClassName("white_key")].forEach((x) => {
-
-      note = x.id;
-      noteToAdd = document.createElement("p");
-      noteToAdd.textContent = note;
-      x.append(noteToAdd);
-      keyshown = true;
-
-    });
+function saveSetting(name, value) {
+  try {
+    localStorage.setItem(`bachtobach.${name}`, value);
+  } catch {
+    // Not saved, and that is fine.
   }
-
-  else if (keyshown) {
-
-
-    [...document.getElementsByClassName("white_key")].forEach((x) => { x.innerHTML = ""; });
-    keyshown = false;
-
-  }
-
 }
+
+/* ---------------------------------------------------------------- Keyboard */
+
+// Physical keys, so the layout is the same under the fingers on QWERTY and AZERTY.
+// `black[i]` sits between `white[i]` and `white[i + 1]`.
+const ONE_ROW = {
+  white: ["KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyK", "KeyL", "Semicolon", "Quote"],
+  black: ["KeyW", "KeyE", "KeyR", "KeyT", "KeyY", "KeyU", "KeyI", "KeyO", "KeyP", "BracketLeft"],
+};
+const TWO_ROWS = {
+  white: ["KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyN", "KeyM",
+    "KeyQ", "KeyW", "KeyE", "KeyR", "KeyT", "KeyY", "KeyU", "KeyI", "KeyO", "KeyP", "BracketLeft", "BracketRight"],
+  black: ["KeyS", "KeyD", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyK",
+    "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9", "Digit0", "Minus", "Equal"],
+};
+const US_LABELS = { Semicolon: ";", Quote: "'", BracketLeft: "[", BracketRight: "]", Minus: "-", Equal: "=" };
+
+function buildPiano() {
+  const { low, high } = keyRange(level.notes);
+  const midis = Array.from({ length: high - low + 1 }, (_, i) => low + i);
+  const whites = midis.filter((m) => !isBlack(m));
+  const layout = whites.length <= ONE_ROW.white.length ? ONE_ROW : TWO_ROWS;
+  const unit = 100 / whites.length;
+
+  let white = -1;
+  for (const midi of midis) {
+    const black = isBlack(midi);
+    if (!black) white++;
+    const left = black ? (white + 1 - 0.3) * unit : white * unit;
+    const width = black ? 0.6 * unit : unit;
+
+    const element = document.createElement("div");
+    element.className = `key ${black ? "black" : "white"}`;
+    element.dataset.midi = midi;
+    element.style.left = `${left}%`;
+    element.style.width = `${width}%`;
+    element.innerHTML = "<kbd></kbd><span></span>";
+    $("piano").append(element);
+    keys.set(midi, { element, left, width });
+
+    const code = (black ? layout.black : layout.white)[white];
+    if (code) {
+      shortcuts.set(code, midi);
+      element.dataset.code = code;
+      element.querySelector("kbd").textContent = US_LABELS[code] ?? code.replace(/Key|Digit/, "");
+    }
+
+    if (!black) {
+      const guide = document.createElement("div");
+      guide.className = "guide";
+      guide.style.left = `${left}%`;
+      $("lane").prepend(guide);
+    }
+  }
+
+  // Show the letters really printed on the player's keyboard, where the browser can tell.
+  navigator.keyboard?.getLayoutMap?.().then((map) => {
+    for (const { element } of keys.values()) {
+      const label = map.get(element.dataset.code);
+      if (label) element.querySelector("kbd").textContent = label.toUpperCase();
+    }
+  }).catch(() => {});
+}
+
+function flash(midi, className) {
+  const { element } = keys.get(midi);
+  element.classList.add(className);
+  setTimeout(() => element.classList.remove(className), 220);
+}
+
+/* -------------------------------------------------------------- Note lane */
+
+const blocks = [];
+let pxPerBeat = 60;
+
+function buildLane() {
+  for (const note of level.notes) {
+    const { left, width } = keys.get(note.midi);
+    const block = document.createElement("div");
+    block.className = `note ${isBlack(note.midi) ? "black" : ""}`;
+    block.style.left = `calc(${left}% + 2px)`;
+    block.style.width = `calc(${width}% - 4px)`;
+    $("strip").append(block);
+    blocks.push(block);
+  }
+  level.notes.forEach((note, i) => {
+    if (i === 0 || note.phrase === level.notes[i - 1].phrase) return;
+    const line = document.createElement("div");
+    line.className = "phrase";
+    line.dataset.start = note.start;
+    $("strip").append(line);
+  });
+}
+
+function layoutLane() {
+  // Tall enough for the shortest note to hold its name.
+  const shortest = Math.min(...level.notes.map((n) => n.beats));
+  pxPerBeat = Math.max(44, 24 / shortest);
+  level.notes.forEach((note, i) => {
+    blocks[i].style.bottom = `${note.start * pxPerBeat + 4}px`;
+    blocks[i].style.height = `${note.beats * pxPerBeat - 4}px`;
+  });
+  for (const line of document.querySelectorAll(".phrase")) line.style.bottom = `${line.dataset.start * pxPerBeat}px`;
+}
+
+function showPosition(index) {
+  const note = level.notes[Math.min(index, level.notes.length - 1)];
+  $("strip").style.transform = `translateY(${note.start * pxPerBeat}px)`;
+  blocks.forEach((block, i) => {
+    block.classList.toggle("done", i < index);
+    block.classList.toggle("current", i === index);
+  });
+}
+
+/* ------------------------------------------------------------------ Screen */
+
+function render(text = "", tone = "") {
+  $("score").textContent = `${run.score} pts`;
+  $("combo").textContent = `Combo ${run.combo}${multiplier(run.combo) > 1 ? ` (x${multiplier(run.combo)})` : ""}`;
+  $("chrono").textContent = run.timeLeft === null ? "No clock" : `${run.timeLeft} s`;
+  $("message").textContent = text;
+  $("message").className = tone;
+  $("progress").firstElementChild.style.width = `${(run.index / level.notes.length) * 100}%`;
+  $("tempo").textContent = `${bpm} bpm`;
+
+  if (!listening) showPosition(run.index);
+  const hinted = mode !== "virtuoso" && !listening && run.status === "playing" ? level.notes[run.index].midi : null;
+  for (const [midi, { element }] of keys) element.classList.toggle("hint", midi === hinted);
+}
+
+function renderNames() {
+  const shown = mode === "virtuoso" ? NAMES.none : NAMES[names];
+  $("names").textContent = NAMES[names].button;
+  $("names").setAttribute("aria-label", `Note names: ${NAMES[names].button}`);
+  $("names").hidden = mode === "virtuoso";
+  for (const [midi, { element }] of keys) element.querySelector("span").textContent = shown.of(toPitch(midi));
+  level.notes.forEach((note, i) => (blocks[i].textContent = shown.of(note.pitch)));
+}
+
+/* -------------------------------------------------------------------- Play */
+
+function play(midi) {
+  if (listening) stopListening();
+  noteOn(toPitch(midi));
+  if (run.status !== "playing") return;
+  startClock();
+
+  const event = press(run, toPitch(midi));
+  if (event.type === "miss") {
+    flash(midi, "wrong");
+    const where = { normal: "Back to the start of the phrase", virtuoso: "Back to the start" }[mode];
+    render(`Too ${event.direction}!${event.lost ? ` ${where}.` : ""}`, "bad");
+    return;
+  }
+
+  flash(midi, "right");
+  const praise = run.combo % 5 === 0 ? `${run.combo} in a row!` : "";
+  render(praise, "good");
+  if (event.type === "finished") {
+    stopClock();
+    setTimeout(showResult, 900); // let the last note ring
+  }
+}
+
+function startClock() {
+  if (clock !== null || run.timeLeft === null) return;
+  clock = setInterval(() => {
+    if (listening || document.hidden) return;
+    tick(run);
+    $("chrono").textContent = `${run.timeLeft} s`;
+    if (run.status === "timeout") {
+      stopClock();
+      showResult();
+    }
+  }, 1000);
+}
+
+function stopClock() {
+  clearInterval(clock);
+  clock = null;
+}
+
+function restart() {
+  stopListening();
+  stopClock();
+  run = createRun(level, mode);
+  renderNames();
+  render("Your turn!");
+}
+
+function changeTempo(step) {
+  bpm = Math.min(MAX_BPM, Math.max(MIN_BPM, bpm + step));
+  setTempo(bpm);
+  $("tempo").textContent = `${bpm} bpm`;
+}
+
+function toggleListening() {
+  if (listening) {
+    stopListening();
+    render("Your turn!");
+    return;
+  }
+  listening = startPlayback(
+    level,
+    (index) => {
+      if (!listening) return;
+      showPosition(index);
+      flash(level.notes[index].midi, "right");
+    },
+    () => {
+      stopListening();
+      render("Your turn!");
+    }
+  );
+  if (!listening) return render("The piano is still loading.");
+  $("piece_button").textContent = "Stop";
+  render("Listen...");
+  showPosition(0);
+}
+
+function stopListening() {
+  if (listening) stopPlayback();
+  listening = false;
+  $("piece_button").textContent = "Listen";
+}
+
+/* ----------------------------------------------------------------- Dialogs */
+
+function showIntro() {
+  $("art").innerHTML = level.picture ? `<img src="${level.picture}" alt="">` : rollSvg(level);
+  $("intro_number").textContent = `Level ${level.number}, ${worlds.find((w) => w.id === level.world).title}`;
+  $("intro_title").textContent = level.title;
+  $("intro_composer").textContent = level.composer;
+  $("intro_story").textContent = level.story;
+  $("intro").returnValue = "";
+  $("intro").showModal();
+}
+
+function showResult() {
+  const won = run.status === "finished";
+  const stars = starsFor(run);
+  const saved = won ? recordResult(window.localStorage, level.id, { stars, score: run.score, mode }) : null;
+  const next = levels[level.number]; // numbers start at 1, so this is the one after
+  const nextOpen = next && (unlockAll || isOpen(loadProgress(window.localStorage), worlds, next.id));
+
+  let text = won ? level.success : `You reached note ${run.furthest} of ${level.notes.length}. Practice mode has no clock.`;
+  if (won && stars === 3) text += " And not one mistake!";
+  else if (won && mode === "practice") text += " Play it in Normal mode to earn more stars.";
+  else if (won && stars === 1) text += ` Make at most ${twoStarMistakes(level)} mistake${twoStarMistakes(level) > 1 ? "s" : ""} for two stars.`;
+  else if (won) text += " Make no mistakes for three stars.";
+
+  $("result_stars").innerHTML = starsHtml(stars);
+  $("result_title").textContent = !won ? "Time's up" : stars === 3 ? "Perfect!" : "Level passed";
+  $("result_text").textContent = text;
+  $("result_numbers").innerHTML = [
+    [saved?.newBest ? "New best score" : "Score", run.score],
+    ["Best combo", run.bestCombo],
+    ["Mistakes", run.mistakes],
+  ].map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("");
+
+  const again = '<button id="again">Play again</button>';
+  $("result_actions").innerHTML = won
+    ? (nextOpen ? `<a class="button primary" href="./game.html?level=${next.id}">Next level</a>` : "") + again + '<a class="button" href="./levels.html">Levels</a>'
+    : again + '<a class="button" href="./levels.html">Levels</a>';
+  $("again").addEventListener("click", () => $("result").close());
+  $("result").showModal();
+}
+
+/* ------------------------------------------------------------------- Input */
+
+function listenToInput() {
+  const held = new Map(); // pointer id or key code -> midi
+
+  const down = (source, midi) => {
+    if (held.has(source)) return;
+    held.set(source, midi);
+    keys.get(midi).element.classList.add("down");
+    play(midi);
+  };
+  const up = (source) => {
+    if (!held.has(source)) return;
+    const midi = held.get(source);
+    held.delete(source);
+    keys.get(midi).element.classList.remove("down");
+    noteOff(toPitch(midi));
+  };
+
+  $("piano").addEventListener("pointerdown", (e) => {
+    const key = e.target.closest(".key");
+    if (key && e.button === 0) down(e.pointerId, Number(key.dataset.midi));
+  });
+  for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, (e) => up(e.pointerId));
+
+  window.addEventListener("keydown", (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
+    const midi = shortcuts.get(e.code);
+    if (midi === undefined) return;
+    e.preventDefault();
+    down(e.code, midi);
+  });
+  window.addEventListener("keyup", (e) => up(e.code));
+  window.addEventListener("blur", () => [...held.keys()].forEach(up));
+
+  $("piece_button").addEventListener("click", toggleListening);
+  $("plus").addEventListener("click", () => changeTempo(10));
+  $("minus").addEventListener("click", () => changeTempo(-10));
+  $("restart").addEventListener("click", restart);
+  $("names").addEventListener("click", () => {
+    const all = Object.keys(NAMES);
+    names = all[(all.indexOf(names) + 1) % all.length];
+    saveSetting("names", names);
+    renderNames();
+  });
+
+  $("intro").addEventListener("close", () => {
+    mode = document.querySelector('input[name="mode"]:checked').value;
+    saveSetting("mode", mode);
+    restart();
+    if ($("intro").returnValue === "listen") toggleListening();
+  });
+  $("result").addEventListener("close", showIntro);
+}
+
+/* ------------------------------------------------------------------- Start */
+
+function start() {
+  document.title = `${level.title} - Bach to Bach`;
+  document.documentElement.style.setProperty("--world", level.color);
+  $("level_text").textContent = `Level ${level.number}`;
+  $("title_text").textContent = level.title;
+  $("modes").insertAdjacentHTML("beforeend", Object.entries(MODES).map(([id, { name, rule }]) =>
+    `<label><input type="radio" name="mode" value="${id}" ${id === mode ? "checked" : ""}><span>${name}</span><small>${rule}</small></label>`
+  ).join(""));
+
+  buildPiano();
+  buildLane();
+  layoutLane();
+  renderNames();
+  render();
+  listenToInput();
+  setTempo(bpm);
+  loadPiano();
+  showIntro();
+}
+
+if (isLocked) location.replace("./levels.html");
+else start();

@@ -1,0 +1,93 @@
+/* Shared by every page */
+@font-face {
+  font-family: "moderat";
+  src: url("../fonts/moderat_stylistic_set_01_bold.ttf");
+  font-display: swap;
+}
+
+:root {
+  --bg: #121318;
+  --panel: #21222a;
+  --panel-2: #2d2f3a;
+  --ink: #ffffff;
+  --muted: #b4b7c5;
+  --good: #00cea3;
+  --bad: #ff4f7b;
+  --star: #ffc83d;
+  --world: var(--good);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 17px/1.5 "moderat", system-ui, sans-serif;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 2px solid #5b5e70;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:hover,
+.button:hover {
+  border-color: var(--ink);
+}
+
+.primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--panel);
+}
+
+:focus-visible {
+  outline: 3px solid var(--star);
+  outline-offset: 2px;
+}
+
+.stars {
+  color: var(--star);
+  letter-spacing: 2px;
+}
+
+.stars .off {
+  color: #565969;
+}
+
+/* A melody drawn as a small piano roll */
+.roll {
+  display: block;
+  width: 100%;
+  fill: var(--world);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

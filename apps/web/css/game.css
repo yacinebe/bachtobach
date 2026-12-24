@@ -1,0 +1,449 @@
+html,
+body {
+  height: 100%;
+}
+
+#game {
+  display: grid;
+  grid-template-rows: auto auto minmax(90px, 1fr) minmax(150px, 34%);
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+/* Top bar */
+#banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 10px 20px;
+  background: var(--panel);
+}
+
+#banner > div:first-child {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+#level_text {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(22px, 3.4vw, 40px);
+  line-height: 1.15;
+}
+
+#controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#piece_button {
+  min-width: 96px;
+}
+
+#tempo {
+  min-width: 78px;
+  text-align: center;
+}
+
+#minus,
+#plus {
+  width: 44px;
+  padding: 0;
+  font-size: 22px;
+}
+
+/* Score line */
+#status {
+  display: grid;
+  grid-template-columns: repeat(3, auto) 1fr;
+  align-items: center;
+  gap: 4px 28px;
+  padding: 8px 20px;
+}
+
+#status p {
+  margin: 0;
+}
+
+#message {
+  min-height: 33px;
+  overflow: hidden;
+  font-size: 22px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#message.good {
+  color: var(--good);
+}
+
+#message.bad {
+  color: var(--bad);
+}
+
+#progress {
+  grid-column: 1 / -1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--panel-2);
+}
+
+#progress div {
+  width: 0;
+  height: 100%;
+  background: var(--world);
+  transition: width 0.15s;
+}
+
+/* The notes coming down on the keys */
+#lane {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 4px solid var(--world);
+  background: #17181f;
+}
+
+#strip {
+  position: absolute;
+  inset: 0;
+  transition: transform 0.18s ease-out;
+}
+
+.guide {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  background: #262833;
+}
+
+.note {
+  position: absolute;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  padding-bottom: 2px;
+  border-radius: 7px;
+  background: var(--world);
+  color: #121318;
+  font-size: 14px;
+  line-height: 1.1;
+}
+
+.note.black {
+  background: color-mix(in srgb, var(--world) 60%, #000);
+  color: #fff;
+  font-size: 12px;
+}
+
+.note.done {
+  opacity: 0;
+}
+
+.note.current {
+  box-shadow: 0 0 0 3px #fff;
+}
+
+.phrase {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 2px dashed #4a4d5e;
+}
+
+/* Keyboard */
+#piano {
+  position: relative;
+  background: #000;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.key {
+  position: absolute;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: end;
+  gap: 2px;
+  padding-bottom: 8px;
+  border: 1px solid #000;
+  border-radius: 0 0 7px 7px;
+  background: #f1f1ef;
+  color: #21222a;
+  font-size: 15px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.key.white {
+  height: 100%;
+}
+
+.key.black {
+  z-index: 1;
+  height: 62%;
+  background: #21222a;
+  color: #fff;
+  font-size: 12px;
+}
+
+.key * {
+  pointer-events: none;
+}
+
+.key kbd {
+  color: #686b78;
+  font: 13px/1.2 system-ui, sans-serif;
+}
+
+.key.black kbd {
+  color: #b4b7c5;
+}
+
+.key.hint {
+  background: color-mix(in srgb, var(--world) 45%, #fff);
+}
+
+.key.black.hint {
+  background: color-mix(in srgb, var(--world) 65%, #000);
+}
+
+.key.down {
+  filter: brightness(0.85);
+}
+
+.key.right {
+  background: var(--good);
+}
+
+.key.wrong {
+  background: var(--bad);
+}
+
+@media (hover: none) {
+  .key kbd {
+    display: none;
+  }
+}
+
+/* Before and after a level */
+dialog {
+  width: min(760px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+dialog::backdrop {
+  background: rgb(10 10 14 / 0.78);
+}
+
+dialog h2 {
+  margin: 0;
+  font-size: clamp(26px, 5vw, 40px);
+  line-height: 1.1;
+}
+
+dialog p {
+  margin: 0;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+#intro {
+  grid-template-columns: 240px 1fr;
+}
+
+#intro[open] {
+  display: grid;
+}
+
+#art {
+  display: grid;
+  align-items: center;
+  background: var(--panel-2);
+}
+
+#art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+#art .roll {
+  height: 170px;
+  padding: 20px;
+}
+
+.body {
+  display: grid;
+  gap: 16px;
+  padding: 26px;
+}
+
+fieldset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0 0 8px;
+}
+
+fieldset label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 10px;
+  padding: 9px 12px;
+  border: 2px solid #474a5a;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+fieldset label:has(:checked) {
+  border-color: var(--world);
+  background: var(--panel-2);
+}
+
+fieldset input {
+  accent-color: var(--world);
+}
+
+fieldset small {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+#result .body {
+  justify-items: center;
+  padding: 36px 26px;
+  text-align: center;
+}
+
+#result_stars {
+  font-size: 64px;
+  line-height: 1;
+}
+
+#result dl {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 36px;
+  margin: 0;
+}
+
+#result dt {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+#result dd {
+  margin: 0;
+  font-size: 28px;
+}
+
+@media (max-width: 640px) {
+  #banner,
+  #status {
+    padding-inline: 12px;
+  }
+
+  #controls {
+    width: 100%;
+  }
+
+  #controls button,
+  #controls .button {
+    padding-inline: 10px;
+    font-size: 15px;
+  }
+
+  #status {
+    grid-template-columns: repeat(3, auto);
+    gap: 4px 12px;
+  }
+
+  #message {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+
+  .key {
+    font-size: 11px;
+  }
+
+  .key.black,
+  .note.black {
+    font-size: 9px;
+  }
+
+  .note {
+    font-size: 11px;
+  }
+
+  #intro {
+    grid-template-columns: 1fr;
+  }
+
+  #art {
+    height: 130px;
+  }
+
+  #art .roll {
+    height: 130px;
+  }
+
+  .body {
+    padding: 18px;
+  }
+}
+
+/* A phone on its side */
+@media (max-height: 480px) {
+  #game {
+    grid-template-rows: auto auto minmax(60px, 1fr) minmax(110px, 40%);
+  }
+
+  #banner {
+    padding-block: 4px;
+  }
+
+  h1 {
+    font-size: 20px;
+  }
+
+  #status {
+    padding-block: 3px;
+  }
+}

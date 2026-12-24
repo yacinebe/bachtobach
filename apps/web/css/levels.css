@@ -1,0 +1,107 @@
+header,
+main {
+  max-width: 1240px;
+  margin: auto;
+  padding: 24px 20px;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+header a {
+  color: var(--muted);
+}
+
+h1 {
+  margin: 4px 0 0;
+  font-size: clamp(34px, 6vw, 56px);
+  line-height: 1.1;
+}
+
+#total {
+  font-size: 24px;
+}
+
+.world {
+  margin-bottom: 48px;
+}
+
+.world h2 {
+  margin: 0;
+  color: var(--world);
+  font-size: 30px;
+}
+
+.world > p {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: var(--panel);
+  text-decoration: none;
+}
+
+a.card:hover,
+.card.next {
+  border-color: var(--world);
+}
+
+.card .roll {
+  height: 96px;
+  padding: 14px;
+  background: var(--panel-2);
+}
+
+.card div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 12px 16px 14px;
+}
+
+.card h3 {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.25;
+}
+
+.card p {
+  margin: 4px 0 12px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.card footer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: auto;
+}
+
+.card.locked {
+  color: var(--muted);
+}
+
+.card.locked .roll {
+  fill: #565969;
+}
