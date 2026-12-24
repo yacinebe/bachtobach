@@ -1,7 +1,7 @@
 // "My songs": levels made from a song name. They live in this browser.
 
 import { parsePiece } from "./engine.js";
-import { ANSWER_SCHEMA, BadMelody, buildLevel, INSTRUCTIONS, question, slug, SongNotFound } from "./level-maker.js";
+import { ANSWER_SCHEMA, askClaude, BadMelody, buildLevel, INSTRUCTIONS, question, slug, SongNotFound } from "./level-maker.js";
 import { levels } from "./levels.js";
 
 const KEY = "bachtobach.songs.v1";
@@ -50,18 +50,41 @@ export function fromCatalogue(title) {
   return found ? { ...found, id: `my-${found.id}`, confidence: "high", source: "" } : null;
 }
 
+/* The player's own Claude API key, for sites with no server such as GitHub Pages. */
+
+const KEY_NAME = "bachtobach.claude-key";
+const stores = () => [window.sessionStorage, window.localStorage];
+
+export function readKey() {
+  try {
+    return stores().map((store) => store.getItem(KEY_NAME)).find(Boolean) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/** Kept until the tab closes, or in this browser when `remember` is true. An empty key forgets it. */
+export function saveKey(key, remember) {
+  for (const store of stores()) store.removeItem(KEY_NAME);
+  if (key) (remember ? window.localStorage : window.sessionStorage).setItem(KEY_NAME, key);
+}
+
+/** There is no server here, and no key yet. */
+export class KeyNeeded extends Error {}
+
 /** Make a level from a song name. Errors carry a message for the player. */
 export async function makeSong(title, previous) {
   const known = previous ? null : fromCatalogue(title);
   if (known) return known;
 
-  // Inside a claude.ai artifact, the page can ask Claude itself. Everywhere else, our server does.
+  // Inside a claude.ai artifact, the page can ask Claude itself.
   const sample = await window.claude?.use?.("sample");
-  return sample ? askInPage(sample, title, previous) : askServer(title, previous);
+  if (sample) return askInPage(sample, title, previous);
+  const key = readKey();
+  return key ? askWithKey(key, title, previous) : askServer(title, previous);
 }
 
 async function askServer(title, previous) {
-  const offline = "The song engine is not running here. Start the game with its server, as the README explains.";
   let response;
   try {
     response = await fetch("/api/songs", {
@@ -74,8 +97,29 @@ async function askServer(title, previous) {
   }
   const body = await response.json().catch(() => null);
   if (body?.level) return body.level;
-  // A plain web server answers with its own error page, or none.
-  throw new Error(typeof body?.error === "string" && !body.message ? body.error : offline);
+  // A plain web server such as GitHub Pages answers with its own error page.
+  if (typeof body?.error !== "string" || body.message) throw new KeyNeeded("To make new songs here, add your Claude API key.");
+  throw new Error(body.error);
+}
+
+const WRONG = "The engine could not get this melody right. Try adding the artist's name.";
+
+async function askWithKey(apiKey, title, previous) {
+  const { Anthropic, betaTool } = await import("../vendor/anthropic.js");
+  // The key is the player's own and goes from their browser straight to Claude.
+  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+  try {
+    return await askClaude({ client, betaTool }, title, previous);
+  } catch (error) {
+    if (error instanceof SongNotFound) throw error;
+    if (error instanceof BadMelody) throw new Error(WRONG);
+    if (error instanceof Anthropic.AuthenticationError) throw new KeyNeeded("Claude did not accept this API key. Check it and try again.");
+    if (error instanceof Anthropic.PermissionDeniedError) throw new KeyNeeded("This API key is not allowed to do that. Try another one.");
+    if (error instanceof Anthropic.RateLimitError) throw new Error("Claude is busy. Try again in a minute.");
+    if (error instanceof Anthropic.BadRequestError) throw new Error(`Claude refused the request: ${error.error?.error?.message ?? "check your account's credit"}.`);
+    if (error instanceof Anthropic.APIConnectionError) throw new Error("Can't reach Claude. Check your connection.");
+    throw new Error("The song engine did not finish. Try again.");
+  }
 }
 
 async function askInPage(sample, title, previous) {
@@ -91,7 +135,7 @@ async function askInPage(sample, title, previous) {
       return buildLevel(answer);
     } catch (error) {
       if (error instanceof SongNotFound) throw error;
-      if (!(error instanceof BadMelody) || attempt === 3) throw new Error("The engine could not get this melody right. Try adding the artist's name.");
+      if (!(error instanceof BadMelody) || attempt === 3) throw new Error(WRONG);
       prompt += `\n\nYour answer was:\n${JSON.stringify(answer)}\n\n${error.message}`;
     }
   }

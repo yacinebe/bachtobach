@@ -1,6 +1,6 @@
 import { levels, worlds } from "./levels.js";
 import { isOpen, loadProgress, starsOf, totalStars, updateUnlockAll } from "./progress.js";
-import { deleteSong, loadSongs, makeSong, saveSong } from "./songs.js";
+import { deleteSong, KeyNeeded, loadSongs, makeSong, readKey, saveKey, saveSong } from "./songs.js";
 import { escapeHtml, rollSvg, starsHtml } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
@@ -27,6 +27,7 @@ function render() {
   };
 
   const songs = loadSongs(window.localStorage);
+  $("key_info").hidden = !readKey();
   $("mine").hidden = !songs.length;
   $("mine").querySelector("ul").innerHTML = songs
     .map((song) => `<li>${card(song, true)}
@@ -74,6 +75,7 @@ async function make(title, previous) {
     location.href = `./game.html?level=${encodeURIComponent(song.id)}`;
     status.textContent = `${song.title} is ready.`;
   } catch (error) {
+    if (error instanceof KeyNeeded) askForKey(error.message, () => make(title, previous));
     status.textContent = error.message || "The song engine is not answering. Try again later.";
   } finally {
     clearInterval(timer);
@@ -82,10 +84,34 @@ async function make(title, previous) {
   }
 }
 
+function askForKey(reason, then) {
+  const dialog = $("key_dialog");
+  $("key_reason").textContent = reason;
+  $("key").value = "";
+  dialog.returnValue = "";
+  dialog.onclose = () => {
+    const key = $("key").value.trim();
+    $("key").value = "";
+    if (dialog.returnValue !== "save" || !key) return;
+    saveKey(key, $("key_remember").checked);
+    render();
+    then();
+  };
+  dialog.showModal();
+}
+
+$("key_forget").addEventListener("click", () => {
+  saveKey("");
+  render();
+});
+
 $("maker").addEventListener("submit", (event) => {
   event.preventDefault();
   make($("song").value.trim());
 });
+
+// Disabled in the page, so nobody submits the form before this script can answer.
+$("maker").querySelector("button").disabled = false;
 
 $("mine").addEventListener("click", (event) => {
   const button = event.target.closest("[data-do]");

@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import Anthropic from "@anthropic-ai/sdk";
-import { BadMelody, SongNotFound } from "../../web/scripts/level-maker.js";
-import { askClaude, createSongEngine } from "../src/song-engine.mjs";
+import { betaTool } from "@anthropic-ai/sdk/helpers/beta/json-schema";
+import { askClaude, BadMelody, SongNotFound } from "../../web/scripts/level-maker.js";
+import { createSongEngine } from "../src/song-engine.mjs";
 
 const answer = {
   found: true, reason: "", title: "Test Song", composer: "Tester", bpm: 100, beatsPerBar: 4, confidence: "medium",
@@ -29,7 +30,7 @@ const call = (input, id = "toolu_1") => ({ stop_reason: "tool_use", content: [{ 
 
 test("a good answer is returned after one request", async (t) => {
   const { client, requests } = await fakeClaude(t, [call(answer)]);
-  assert.equal((await askClaude(client, "test song")).title, "Test Song");
+  assert.equal((await askClaude({ client, betaTool }, "test song")).title, "Test Song");
   assert.equal(requests.length, 1);
   assert.match(requests[0].messages[0].content, /"test song"/);
 });
@@ -37,7 +38,7 @@ test("a good answer is returned after one request", async (t) => {
 test("a melody that breaks the rules goes back to Claude with the reason", async (t) => {
   const bad = { ...answer, phrases: [["C4 D4 E4 C4", "C4 D4 E4"], ["E4 F4 G4:2", "E4 F4 G4:2"]] };
   const { client, requests } = await fakeClaude(t, [call(bad), call(answer, "toolu_2")]);
-  assert.equal((await askClaude(client, "test song")).title, "Test Song");
+  assert.equal((await askClaude({ client, betaTool }, "test song")).title, "Test Song");
   const result = requests[1].messages.at(-1).content[0];
   assert.equal(result.is_error, true);
   assert.match(JSON.stringify(result.content), /phrase 1, bar 2/);
@@ -45,11 +46,11 @@ test("a melody that breaks the rules goes back to Claude with the reason", async
 
 test("unknown songs, refusals and silence are reported", async (t) => {
   const unknown = await fakeClaude(t, [call({ ...answer, found: false, reason: "Not a song." })]);
-  await assert.rejects(askClaude(unknown.client, "x"), (e) => e instanceof SongNotFound && e.message === "Not a song.");
+  await assert.rejects(askClaude({ client: unknown.client, betaTool }, "x"), (e) => e instanceof SongNotFound && e.message === "Not a song.");
   const refused = await fakeClaude(t, [{ stop_reason: "refusal", content: [] }]);
-  await assert.rejects(askClaude(refused.client, "x"), SongNotFound);
+  await assert.rejects(askClaude({ client: refused.client, betaTool }, "x"), SongNotFound);
   const silent = await fakeClaude(t, [{ stop_reason: "end_turn", content: [{ type: "text", text: "Hm." }] }]);
-  await assert.rejects(askClaude(silent.client, "x"), BadMelody);
+  await assert.rejects(askClaude({ client: silent.client, betaTool }, "x"), BadMelody);
 });
 
 test("a song is made once, then kept, unless it is asked for again", async () => {

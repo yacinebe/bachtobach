@@ -164,3 +164,49 @@ const clean = (value, max) => (typeof value === "string" ? value.replace(/\s+/g,
 /** "Für Élise!" and "fur elise" are the same song. */
 export const slug = (title) =>
   title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/['’]/g, "").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+
+/**
+ * Ask Claude through its SDK. A melody that fails the checks goes back with the reasons, a few times at most.
+ * The SDK is passed in, because the server and the browser load it from different places.
+ */
+export async function askClaude({ client, betaTool, model = "claude-opus-5-6" }, title, previous) {
+  let level = null;
+  let notFound = null;
+
+  const saveLevel = betaTool({
+    name: "save_level",
+    description: "Save the finished level. If the melody breaks a rule, the error says what to fix: correct it and call this again.",
+    inputSchema: ANSWER_SCHEMA,
+    run: (answer) => {
+      try {
+        level = buildLevel(answer);
+        return "Saved. You are done.";
+      } catch (error) {
+        if (!(error instanceof SongNotFound)) throw error;
+        notFound = error;
+        return "Noted. You are done.";
+      }
+    },
+  });
+
+  const runner = client.beta.messages.toolRunner({
+    model,
+    max_tokens: 16000,
+    max_iterations: 8,
+    output_config: { effort: "medium" },
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    system: `${INSTRUCTIONS}\n\nGive the answer by calling the save_level tool.`,
+    tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 4 }, saveLevel],
+    messages: [{ role: "user", content: question(title, previous) }],
+  });
+  for await (const message of runner) {
+    if (message.stop_reason === "refusal") throw new SongNotFound("This song can't be made into a level.");
+    // Run the check now, so a good level ends the loop without one more request.
+    if (message.stop_reason === "tool_use") await runner.generateToolResponse();
+    if (level || notFound) break;
+  }
+
+  if (level) return level;
+  throw notFound ?? new BadMelody("No playable melody after several tries.");
+}

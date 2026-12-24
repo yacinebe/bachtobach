@@ -186,3 +186,47 @@ a.card:hover,
   padding: 6px 8px;
   font-size: 15px;
 }
+
+/* The player's own key */
+#key_dialog {
+  width: min(560px, calc(100vw - 24px));
+}
+
+#key_dialog form {
+  display: grid;
+  gap: 14px;
+  padding: 26px;
+}
+
+#key_dialog h2,
+#key_dialog p {
+  margin: 0;
+}
+
+#key_dialog input[type="password"] {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 2px solid #5b5e70;
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.4 system-ui, sans-serif;
+}
+
+.check {
+  display: flex;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+#key_info {
+  color: var(--muted);
+}
