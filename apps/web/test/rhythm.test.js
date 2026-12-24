@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parsePiece } from "../scripts/engine.js";
-import { accuracy, createRhythmRun, pass, rhythmStars, strike } from "../scripts/rhythm.js";
+import { hardestPhrase, parsePiece } from "../scripts/engine.js";
+import { accuracy, createRhythmRun, nextDrillStep, pass, rhythmStars, strike } from "../scripts/rhythm.js";
 
 // At 60 bpm a beat is a second.
 const level = { bpm: 60, ...parsePiece("C4 D4 E4 F4 | G4 A4 B4 C5 C5 C5") };
@@ -54,3 +54,25 @@ test("hitting every key does not pay", () => {
   assert.equal(accuracy(run), 0);
   assert.equal(rhythmStars(run), 0);
 });
+
+test("the hard bit is the phrase with the most mistakes", () => {
+  const run = createRhythmRun(level);
+  assert.equal(hardestPhrase(run), null);
+  strike(run, "C5", 0, 60);
+  pass(run, 100, 60);
+  assert.equal(hardestPhrase(run), 1);
+});
+
+test("a drill counts one phrase, and moves with how it went", () => {
+  const run = createRhythmRun(level, 1);
+  assert.equal(run.index, 4);
+  playAll(run);
+  assert.equal(run.status, "finished");
+  assert.equal(run.perfect, 6);
+  assert.equal(nextDrillStep(0, createdWith(1)), 1);
+  assert.equal(nextDrillStep(1, createdWith(0.5)), 1);
+  assert.equal(nextDrillStep(1, createdWith(0)), 0);
+  assert.equal(nextDrillStep(0, createdWith(0)), 0);
+});
+
+const createdWith = (share) => ({ ...createRhythmRun(level), perfect: level.notes.length * share });

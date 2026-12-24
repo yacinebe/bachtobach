@@ -54,19 +54,21 @@ export function setTempo(bpm) {
   if (window.Tone) Tone.Transport.bpm.value = bpm;
 }
 
-/** Play the melody from the start. Times are in ticks, so the tempo can change while it plays. */
-export function startPlayback(level, onNote, onEnd) {
+/** Play the melody, or some notes of it, from its first note. Times are in ticks, so the tempo can change while it plays. */
+export function startPlayback(notes, onNote, onEnd) {
   if (!sampler) return false;
   wake();
   stopPlayback();
   const ticks = (beats) => `${Math.round(beats * Tone.Transport.PPQ)}i`;
-  events = level.notes.map((note, index) =>
+  const from = notes[0].start;
+  const last = notes.at(-1);
+  events = notes.map((note) =>
     Tone.Transport.schedule((time) => {
       sampler.triggerAttackRelease(note.pitch, (note.beats * 60) / Tone.Transport.bpm.value, time);
-      Tone.Draw.schedule(() => onNote(index), time);
-    }, ticks(note.start))
+      Tone.Draw.schedule(() => onNote(note), time);
+    }, ticks(note.start - from))
   );
-  events.push(Tone.Transport.schedule((time) => Tone.Draw.schedule(onEnd, time), ticks(level.beats)));
+  events.push(Tone.Transport.schedule((time) => Tone.Draw.schedule(onEnd, time), ticks(last.start + last.beats - from)));
   Tone.Transport.start("+0.1");
   return true;
 }
