@@ -403,7 +403,8 @@ function showIntro() {
   $("intro_title").textContent = level.title;
   $("intro_composer").textContent = level.composer;
   $("intro_story").textContent = level.story;
-  $("intro_doubt").hidden = !mySong || level.confidence === "high";
+  $("intro_doubt").hidden = !mySong || !["medium", "low"].includes(level.confidence);
+  if (mySong) $("fix").href = `./edit.html?song=${encodeURIComponent(mySong.id)}`;
   $("intro").returnValue = "";
   $("intro").showModal();
 }

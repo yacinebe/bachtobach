@@ -2,13 +2,13 @@
 // calls Claude: the question, the shape of the answer, and the checks on it.
 // Used by apps/api/src/song-engine.mjs and by scripts/songs.js.
 
+import { MAX_WHITE_KEYS } from "./edit.js";
 import { isBlack, keyRange, parsePiece, toMidi, toPitch } from "./engine.js";
 
 export const MAX_TITLE = 100;
 const MIN_NOTES = 12;
 const MAX_NOTES = 90;
 const MAX_PHRASE = 20;
-const MAX_WHITE_KEYS = 19; // what the computer keyboard can reach
 
 export const INSTRUCTIONS = `You turn a song into a level for a piano learning game. The player types a song name, and plays its melody one note at a time.
 

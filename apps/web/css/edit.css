@@ -1,0 +1,125 @@
+:root {
+  --world: #ff9f5a;
+}
+
+header,
+main {
+  max-width: 1240px;
+  margin: auto;
+  padding: 20px;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+header p,
+#help,
+#keys {
+  margin: 0;
+  color: var(--muted);
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(28px, 5vw, 44px);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.actions,
+#tools,
+#tools div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+#roll {
+  margin: 14px 0 20px;
+  padding: 14px;
+  overflow-x: auto;
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+#notes {
+  position: relative;
+  height: var(--height);
+}
+
+.step {
+  position: absolute;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--world);
+  cursor: pointer;
+}
+
+/* Easier to hit than it looks */
+.step::before {
+  position: absolute;
+  inset: -14px 0;
+  content: "";
+}
+
+.step.rest {
+  background: #565969;
+}
+
+.step[aria-selected="true"] {
+  z-index: 1;
+  outline: 3px solid #fff;
+  outline-offset: 1px;
+}
+
+.step.playing {
+  background: var(--good);
+}
+
+#notes i {
+  position: absolute;
+  inset-block: 0;
+  border-left: 2px dashed #4a4d5e;
+}
+
+#tools {
+  gap: 14px 28px;
+}
+
+#current {
+  flex: 1 0 100%;
+  min-height: 1.5em;
+  margin: 0;
+  font-size: 22px;
+}
+
+#current.bad {
+  color: var(--bad);
+}
+
+#tempo {
+  min-width: 78px;
+  text-align: center;
+}
+
+#keys {
+  margin-top: 24px;
+  font-size: 15px;
+}
+
+@media (hover: none) {
+  #keys {
+    display: none;
+  }
+}
