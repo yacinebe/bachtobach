@@ -496,6 +496,7 @@ fieldset small {
   }
 
   #controls {
+    gap: 6px;
     width: 100%;
   }
 

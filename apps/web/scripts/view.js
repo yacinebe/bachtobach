@@ -33,7 +33,7 @@ const letters = (pitch) => pitch.replace(/\d/, "");
 
 /** The ways to name notes. The choice is kept in this browser as "bachtobach.names". */
 export const NAMES = {
-  letters: { button: "C D E F", of: letters },
-  solfege: { button: "Do Ré Mi Fa", of: (pitch) => letters(pitch).replace(/[A-G]/, (letter) => SOLFEGE[letter]) },
-  none: { button: "No names", of: () => "" },
+  letters: { button: "C D E F", short: "C D E", of: letters },
+  solfege: { button: "Do Ré Mi Fa", short: "Do Ré Mi", of: (pitch) => letters(pitch).replace(/[A-G]/, (letter) => SOLFEGE[letter]) },
+  none: { button: "No names", short: "No names", of: () => "" },
 };

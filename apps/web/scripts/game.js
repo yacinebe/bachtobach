@@ -239,7 +239,7 @@ function render(text = "", tone = "") {
 function renderNames() {
   const hidden = mode === "virtuoso" && !drill;
   const shown = hidden ? NAMES.none : NAMES[names];
-  $("names").textContent = NAMES[names].button;
+  $("names").textContent = NAMES[names].short;
   $("names").setAttribute("aria-label", `Note names: ${NAMES[names].button}`);
   $("names").hidden = hidden;
   for (const [midi, { element }] of keys) element.querySelector("span").textContent = shown.of(toPitch(midi));
