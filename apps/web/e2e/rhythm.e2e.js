@@ -5,8 +5,8 @@ import { game, open, playByEye, press, start } from "./helpers.js";
 test("Rhythm: the notes fall in time, and playing on time earns three stars", async (t) => {
   const page = await open(t);
   await page.goto(game("brother-john"));
-  await playByEye(page);
   await start(page, { mode: "rhythm" });
+  await playByEye(page);
   await page.waitForSelector("#result[open]", { timeout: 20_000 });
   assert.match(await page.innerText("#result"), /Right on the beat!/);
 });

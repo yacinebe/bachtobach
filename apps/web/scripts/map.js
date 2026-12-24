@@ -1,9 +1,27 @@
 import { levels, worlds } from "./levels.js";
 import { isOpen, loadProgress, starsOf, totalStars, updateUnlockAll } from "./progress.js";
+import { readSetting, saveSetting, SETTINGS } from "./settings.js";
 import { deleteSong, KeyNeeded, loadSongs, makeSong, readKey, saveKey, saveSong } from "./songs.js";
 import { artHtml, escapeHtml, starsHtml } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
+
+function renderSettings(changed = "mode") {
+  $("choices").innerHTML = Object.entries(SETTINGS).map(([name, { label, values }]) => {
+    const chosen = readSetting(window.localStorage, name);
+    const options = Object.entries(values).sort(name === "speed" ? ([a], [b]) => a - b : () => 0)
+      .map(([value, { text }]) => `<option value="${value}" ${value === chosen ? "selected" : ""}>${text}</option>`);
+    return `<label>${label}<select name="${name}">${options.join("")}</select></label>`;
+  }).join("");
+  showHint(changed);
+}
+
+const showHint = (name) => ($("choices_hint").textContent = SETTINGS[name].values[readSetting(window.localStorage, name)].hint);
+
+$("choices").addEventListener("change", ({ target }) => {
+  saveSetting(window.localStorage, target.name, target.value);
+  showHint(target.name);
+});
 
 function render() {
   const progress = loadProgress(window.localStorage);
@@ -133,4 +151,7 @@ $("mine").addEventListener("click", (event) => {
 });
 
 // Also runs when the browser's back button brings the page back from its cache.
-window.addEventListener("pageshow", render);
+window.addEventListener("pageshow", () => {
+  renderSettings();
+  render();
+});

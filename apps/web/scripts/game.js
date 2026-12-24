@@ -7,11 +7,10 @@ import { loadSongs, saveSong } from "./songs.js";
 import { isOpen, loadProgress, recordResult, starsOf, updateUnlockAll } from "./progress.js";
 import { accuracy, COUNT_IN, createRhythmRun, DRILL_SPEEDS, nextDrillStep, pass, rhythmStars, strike } from "./rhythm.js";
 import { CLEF, drawMelody, xAt } from "./stave.js";
+import { readSetting, saveSetting, SETTINGS } from "./settings.js";
 import { artHtml, NAMES, starsHtml } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
-
-const VIEWS = { falling: "Falling notes", stave: "Sheet music" };
 
 const MIN_BPM = 40;
 const MAX_BPM = 220;
@@ -26,15 +25,17 @@ const mySong = challenge
 const fullLevel = challenge?.level ?? mySong ?? levels.find((l) => l.id === wanted) ?? levels.find((l) => !starsOf(progress, l.id)) ?? levels[0];
 const isSong = fullLevel.id.startsWith("my-"); // made from a song name, here or by a friend
 const simpler = easyVersion(fullLevel);
-const easy = Boolean(simpler) && (challenge ? challenge.easy : params.has("easy"));
+const chosen = (name) => readSetting(window.localStorage, name); // on the level page
+const easy = Boolean(simpler) && (challenge ? challenge.easy : chosen("version") === "easy");
 const level = easy ? simpler : fullLevel;
 const unlockAll = updateUnlockAll(window.localStorage, location.search);
 const isLocked = !challenge && !isSong && !unlockAll && !isOpen(progress, worlds, level.id);
 
-let mode = challenge?.mode ?? readSetting("mode", MODES, "normal");
-let names = readSetting("names", NAMES, "letters");
-let view = readSetting("view", VIEWS, "falling");
-let bpm = level.bpm;
+const mode = challenge?.mode ?? chosen("mode");
+let names = chosen("names");
+let view = chosen("view");
+const ownBpm = Math.max(MIN_BPM, Math.round((level.bpm * Number(chosen("speed"))) / 100));
+let bpm = ownBpm;
 let drill = null; // while practising the hard bit: { phrase, step }
 let run = newRun();
 let clock = null; // interval id, running from the first note to the end
@@ -52,23 +53,6 @@ function newRun() {
 /** The music sets the pace, rather than the player. */
 function inTime() {
   return drill !== null || mode === "rhythm";
-}
-
-function readSetting(name, allowed, fallback) {
-  try {
-    const value = localStorage.getItem(`bachtobach.${name}`);
-    return Object.hasOwn(allowed, value) ? value : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function saveSetting(name, value) {
-  try {
-    localStorage.setItem(`bachtobach.${name}`, value);
-  } catch {
-    // Not saved, and that is fine.
-  }
 }
 
 /* ---------------------------------------------------------------- Keyboard */
@@ -195,8 +179,8 @@ function renderView() {
   $("strip").toggleAttribute("hidden", view !== "falling");
   $("stave").toggleAttribute("hidden", view !== "stave");
   for (const guide of document.querySelectorAll(".guide")) guide.hidden = view !== "falling";
-  $("view").textContent = VIEWS[view];
-  $("view").setAttribute("aria-label", `View: ${VIEWS[view]}`);
+  $("view").textContent = SETTINGS.view.values[view].text;
+  $("view").setAttribute("aria-label", `View: ${SETTINGS.view.values[view].text}`);
 }
 
 function layoutLane() {
@@ -349,7 +333,7 @@ function startDrill(phrase) {
 function endDrill() {
   if (!drill) return;
   drill = null;
-  setBpm(level.bpm);
+  setBpm(ownBpm);
 }
 
 function nextInDrill() {
@@ -453,9 +437,8 @@ function showIntro() {
   $("intro_credit").hidden = !level.credit;
   $("intro_challenge").hidden = !challenge;
   if (challenge) $("intro_challenge").textContent = `A friend scored ${challenge.score} in ${MODES[challenge.mode].name} mode. Can you beat it?`;
-  $("easy").hidden = !simpler || Boolean(challenge);
-  $("easy").textContent = easy ? "Full version" : "Easy version";
-  $("easy").href = `./game.html?level=${encodeURIComponent(level.id)}${easy ? "" : "&easy=1"}`;
+  const summary = [`${MODES[mode].name} mode`, `${bpm} bpm`, NAMES[names].button, SETTINGS.view.values[view].text];
+  $("intro_settings").textContent = `${summary.join(", ")}. `;
   $("intro").returnValue = "";
   $("intro").showModal();
 }
@@ -477,10 +460,10 @@ function showResult() {
   const nextOpen = next && (unlockAll || isOpen(loadProgress(window.localStorage), worlds, next.id));
 
   let text = won ? level.success : `You reached note ${run.furthest} of ${level.notes.length}. Practice mode has no clock.`;
-  if (won && easy && stars === EASY_STARS) text += " Now try the full version for three stars.";
+  if (won && easy && stars === EASY_STARS) text += " Now try it with all the notes for three stars.";
   else if (rhythm) text = rhythmAdvice(stars);
   else if (won && stars === 3) text += " And not one mistake!";
-  else if (won && mode === "practice") text += " Play it in Normal mode to earn more stars.";
+  else if (won && mode === "practice") text += " Choose Normal mode on the level page to earn more stars.";
   else if (won && stars === 1) text += ` Make at most ${twoStarMistakes(level)} mistake${twoStarMistakes(level) > 1 ? "s" : ""} for two stars.`;
   else if (won) text += " Make no mistakes for three stars.";
 
@@ -609,22 +592,17 @@ function listenToInput() {
   });
   $("view").addEventListener("click", () => {
     view = view === "falling" ? "stave" : "falling";
-    saveSetting("view", view);
+    saveSetting(window.localStorage, "view", view);
     renderView();
   });
   $("names").addEventListener("click", () => {
     const all = Object.keys(NAMES);
     names = all[(all.indexOf(names) + 1) % all.length];
-    saveSetting("names", names);
-    document.querySelector(`input[name="names"][value="${names}"]`).checked = true;
+    saveSetting(window.localStorage, "names", names);
     renderNames();
   });
 
   $("intro").addEventListener("close", () => {
-    mode = document.querySelector('input[name="mode"]:checked').value;
-    saveSetting("mode", mode);
-    names = document.querySelector('input[name="names"]:checked').value;
-    saveSetting("names", names);
     endDrill();
     restart();
     if ($("intro").returnValue === "listen") toggleListening();
@@ -641,15 +619,8 @@ function start() {
   document.documentElement.style.setProperty("--world", level.color);
   $("level_text").textContent = (isSong ? "My songs" : `Level ${level.number}`) + (easy ? ", easy version" : "");
   $("title_text").textContent = level.title;
-  $("modes").insertAdjacentHTML("beforeend", Object.entries(MODES).map(([id, { name, rule }]) =>
-    `<label><input type="radio" name="mode" value="${id}" ${id === mode ? "checked" : ""}><span>${name}</span><small>${rule}</small></label>`
-  ).join(""));
-
   $("backdrop").hidden = !level.picture;
   if (level.picture) $("backdrop").innerHTML = artHtml(level) + artHtml(level);
-  $("name_choices").insertAdjacentHTML("beforeend", Object.entries(NAMES).map(([id, { button }]) =>
-    `<label><input type="radio" name="names" value="${id}" ${id === names ? "checked" : ""}><span>${button}</span></label>`
-  ).join(""));
   buildPiano();
   buildLane();
   buildStave();

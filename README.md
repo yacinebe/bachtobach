@@ -16,6 +16,7 @@ song needs the internet.
 
 - **Four modes**: Practice, Normal, Virtuoso, and Rhythm, where the notes fall at the speed of the music.
 - **Practise the hard bit**: after a run, the phrase you missed most comes back slowly, then faster.
+- **Chosen once**: mode, speed, easy version, note names and view are set on the level page and used for every song.
 - **Falling notes or sheet music**, with C D E, Do Ré Mi or no names.
 - **Easy version** of any level with quick notes or black keys.
 - **Challenge a friend** with a link that holds your score, and the song if it is one of yours.

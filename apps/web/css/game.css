@@ -365,6 +365,8 @@ dialog p {
 
 #art {
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
   align-items: center;
   background: var(--panel-2);
 }
@@ -386,56 +388,8 @@ dialog p {
   padding: 26px;
 }
 
-fieldset {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-legend {
-  padding: 0 0 8px;
-}
-
-fieldset label {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0 10px;
-  padding: 9px 12px;
-  border: 2px solid #474a5a;
-  border-radius: 10px;
-  cursor: pointer;
-}
-
-fieldset label:has(:checked) {
-  border-color: var(--world);
-  background: var(--panel-2);
-}
-
-#name_choices {
-  grid-template-columns: repeat(3, auto);
-  justify-content: start;
-}
-
-#name_choices legend {
-  padding-bottom: 8px;
-}
-
 #intro_credit {
   font-size: 13px;
-}
-
-fieldset input {
-  accent-color: var(--world);
-}
-
-fieldset small {
-  grid-column: 2;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.35;
 }
 
 .actions {
@@ -534,11 +488,11 @@ fieldset small {
   }
 
   #art {
-    height: 130px;
+    height: 200px;
   }
 
   #art .roll {
-    height: 130px;
+    height: 200px;
   }
 
   .body {
