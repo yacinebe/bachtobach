@@ -1,7 +1,8 @@
 import { click, loadPiano, noteOff, noteOn, setTempo, startPlayback, stopPlayback } from "./audio.js";
 import { challengeHash, readChallenge } from "./challenge.js";
 import { EASY_STARS, easyVersion } from "./easy.js";
-import { createRun, hardestPhrase, isBlack, keyRange, MODES, multiplier, press, starsFor, tick, toPitch, twoStarMistakes } from "./engine.js";
+import { bothHands } from "./hands.js";
+import { chordAt, createRun, hardestPhrase, isBlack, keyRange, MODES, multiplier, press, starsFor, tick, toPitch, twoStarMistakes } from "./engine.js";
 import { levels, worlds } from "./levels.js";
 import { loadSongs, saveSong } from "./songs.js";
 import { isOpen, loadProgress, recordResult, starsOf, updateUnlockAll } from "./progress.js";
@@ -28,7 +29,9 @@ const isSong = fullLevel.id.startsWith("my-"); // made from a song name, here or
 const simpler = easyVersion(fullLevel);
 const chosen = (name) => readSetting(window.localStorage, name); // on the level page
 const easy = Boolean(simpler) && (challenge ? challenge.easy : chosen("version") === "easy");
-const level = easy ? simpler : fullLevel;
+const fuller = !easy && (challenge ? challenge.hands : chosen("version") === "both") ? bothHands(fullLevel) : null;
+const level = easy ? simpler : fuller ?? fullLevel;
+const variant = easy ? ", easy version" : fuller ? ", both hands" : "";
 const unlockAll = updateUnlockAll(window.localStorage, location.search);
 const isLocked = !challenge && !isSong && !unlockAll && !isOpen(progress, worlds, level.id);
 
@@ -136,7 +139,7 @@ function buildLane() {
   for (const note of level.notes) {
     const { left, width } = keys.get(note.midi);
     const block = document.createElement("div");
-    block.className = `note ${isBlack(note.midi) ? "black" : ""}`;
+    block.className = `note ${isBlack(note.midi) ? "black" : ""} ${note.hand ?? ""}`;
     block.style.left = `calc(${left}% + 2px)`;
     block.style.width = `calc(${width}% - 4px)`;
     $("strip").append(block);
@@ -155,10 +158,11 @@ let playhead = 90; // where the current note stands on the stave
 
 function buildStave() {
   melody = drawMelody(level);
-  const { svg, top, bottom, fifths } = melody;
-  const header = drawHeader(fifths, level.bar);
+  const { svg, top, bottom, fifths, lower } = melody;
+  const header = drawHeader(fifths, level.bar, lower);
   playhead = header.width + 44;
-  const lines = [0, 10, 20, 30, 40].map((y) => `<path class="staff" d="M-4000 ${y}H8000"/>`).join("");
+  const staves = lower === undefined ? [0] : [0, lower];
+  const lines = staves.flatMap((y) => [y, y + 10, y + 20, y + 30, y + 40]).map((y) => `<path class="staff" d="M-4000 ${y}H8000"/>`).join("");
   $("stave").setAttribute("viewBox", `0 ${top} 340 ${bottom - top}`);
   $("stave").innerHTML = `${lines}<rect class="playhead" x="${playhead - 13}" y="${top}" width="26" height="${bottom - top}" rx="8"/>
     <g id="score_notes">${svg}</g><rect class="cover" x="-4000" y="${top}" width="${4000 + header.width}" height="${bottom - top}"/>
@@ -200,10 +204,11 @@ function layoutLane() {
 function showPosition(index) {
   const note = level.notes[Math.min(index, level.notes.length - 1)];
   scrollTo(note.start);
-  level.notes.forEach((_, i) => {
+  level.notes.forEach(({ start }, i) => {
+    const held = !listening && run.held.includes(i);
     mark(i, "missed", false);
-    mark(i, "done", i < index);
-    mark(i, "current", i === index);
+    mark(i, "done", i < index || held);
+    mark(i, "current", i >= index && start === note.start && !held);
   });
 }
 
@@ -219,8 +224,9 @@ function render(text = "", tone = "") {
   $("tempo").textContent = `${bpm} bpm`;
 
   if (!listening && !inTime()) showPosition(run.index);
-  const hinted = (mode !== "virtuoso" || drill) && !listening && run.status === "playing" ? level.notes[run.index].midi : null;
-  for (const [midi, { element }] of keys) element.classList.toggle("hint", midi === hinted);
+  const hints = (mode !== "virtuoso" || drill) && !listening && run.status === "playing"
+    ? chordAt(level.notes, run.index).filter((i) => !run.held.includes(i) && !run.judged?.[i]).map((i) => level.notes[i].midi) : [];
+  for (const [midi, { element }] of keys) element.classList.toggle("hint", hints.includes(midi));
 }
 
 function renderNames() {
@@ -429,7 +435,7 @@ function stopListening() {
 
 function showIntro() {
   $("art").innerHTML = artHtml(level);
-  $("intro_number").textContent = (isSong ? "My songs" : `Level ${level.number}, ${worlds.find((w) => w.id === level.world).title}`) + (easy ? ", easy version" : "");
+  $("intro_number").textContent = (isSong ? "My songs" : `Level ${level.number}, ${worlds.find((w) => w.id === level.world).title}`) + variant;
   $("intro_title").textContent = level.title;
   $("intro_composer").textContent = level.composer;
   $("intro_story").textContent = level.story;
@@ -513,7 +519,7 @@ function showResult() {
 
 /** Send a link with this score: the phone's share sheet, else the clipboard, else the link itself. */
 async function share() {
-  const url = new URL(`./game.html${challengeHash({ level: fullLevel, score: run.score, mode, easy })}`, location.href).href;
+  const url = new URL(`./game.html${challengeHash({ level: fullLevel, score: run.score, mode, easy, hands: Boolean(fuller) })}`, location.href).href;
   const text = `I scored ${run.score} on ${level.title}. Can you beat it?`;
   const status = $("result_challenge");
   try {
@@ -619,7 +625,7 @@ function listenToInput() {
 function start() {
   document.title = `${level.title} - Bach to Bach`;
   document.documentElement.style.setProperty("--world", level.color);
-  $("level_text").textContent = (isSong ? "My songs" : `Level ${level.number}`) + (easy ? ", easy version" : "");
+  $("level_text").textContent = (isSong ? "My songs" : `Level ${level.number}`) + variant;
   $("title_text").textContent = level.title;
   $("backdrop").hidden = !level.picture;
   if (level.picture) $("backdrop").innerHTML = artHtml(level) + artHtml(level);

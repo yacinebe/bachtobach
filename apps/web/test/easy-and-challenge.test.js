@@ -42,8 +42,9 @@ const own = { id: "my-ete", title: "Été <b>", composer: "Moi", bpm: 90, piece:
 
 test("a challenge survives the link, with and without a song of one's own", () => {
   const level = levels[3];
-  assert.deepEqual(readChallenge(challengeHash({ level, score: 120, mode: "normal" })), { level, score: 120, mode: "normal", easy: false });
+  assert.deepEqual(readChallenge(challengeHash({ level, score: 120, mode: "normal" })), { level, score: 120, mode: "normal", easy: false, hands: false });
   const read = readChallenge(challengeHash({ level: own, score: 80, mode: "rhythm", easy: true }));
+  assert.equal(readChallenge(challengeHash({ level: own, score: 1, mode: "normal", hands: true })).hands, true);
   assert.equal(read.level.title, "Été <b>");
   assert.equal(read.level.piece, own.piece);
   assert.equal(read.level.notes.length, 5);
