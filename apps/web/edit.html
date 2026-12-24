@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fix a note - Bach to Bach</title>
+  <link rel="stylesheet" href="./css/base.css">
+  <link rel="stylesheet" href="./css/edit.css">
+  <script defer src="./vendor/tone.min.js"></script>
+  <script type="module" src="./scripts/editor.js"></script>
+</head>
+
+<body>
+  <header>
+    <div>
+      <p>Fix a note</p>
+      <h1 id="title"></h1>
+    </div>
+    <div class="actions">
+      <button id="listen">Listen from here</button>
+      <button id="undo">Undo</button>
+      <button id="save" class="primary">Save and play</button>
+      <a class="button" href="./levels.html">Leave</a>
+    </div>
+  </header>
+  <main>
+    <p id="help">Listen, then tap the note that sounds wrong and move it up or down.</p>
+    <div id="roll" role="listbox" aria-label="Notes" tabindex="0"></div>
+    <section id="tools" aria-label="Change the note">
+      <p id="current" aria-live="polite"></p>
+      <div>
+        <button data-do="up">Higher</button>
+        <button data-do="down">Lower</button>
+      </div>
+      <div>
+        <button data-do="longer">Longer</button>
+        <button data-do="shorter">Shorter</button>
+      </div>
+      <div>
+        <button data-do="add">Add a note</button>
+        <button data-do="rest">Silence</button>
+        <button data-do="remove">Remove</button>
+      </div>
+      <div>
+        <button data-do="slower" aria-label="Slower song">−</button>
+        <span id="tempo"></span>
+        <button data-do="faster" aria-label="Faster song">+</button>
+      </div>
+    </section>
+    <p id="keys">On a keyboard: left and right choose a note, up and down move it, Space listens.</p>
+  </main>
+</body>
+
+</html>

@@ -32,6 +32,7 @@ function render() {
   $("mine").querySelector("ul").innerHTML = songs
     .map((song) => `<li>${card(song, true)}
       <div class="tools" data-id="${escapeHtml(song.id)}">
+        <a class="button" href="./edit.html?song=${encodeURIComponent(song.id)}" aria-label="Fix a note in ${escapeHtml(song.title)}">Fix a note</a>
         <button data-do="again" aria-label="Make ${escapeHtml(song.title)} again">Make again</button>
         <button data-do="delete" aria-label="Delete ${escapeHtml(song.title)}">Delete</button>
       </div></li>`)
@@ -118,7 +119,9 @@ $("mine").addEventListener("click", (event) => {
   if (!button) return;
   const song = loadSongs(window.localStorage).find((s) => s.id === button.parentElement.dataset.id);
   if (!song) return;
-  if (button.dataset.do === "again") {
+  if (button.dataset.do === "again" && song.confidence === "edited" && button.textContent === "Make again") {
+    button.textContent = "Lose your fixes?";
+  } else if (button.dataset.do === "again") {
     $("maker").scrollIntoView({ block: "center" });
     make(song.asked, song.piece);
   } else if (button.textContent === "Delete") {

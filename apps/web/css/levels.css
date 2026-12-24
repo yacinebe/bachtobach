@@ -177,12 +177,13 @@ a.card:hover,
 
 .tools {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 8px;
 }
 
-.tools button {
-  flex: 1;
+.tools > * {
+  flex: 1 1 auto;
   padding: 6px 8px;
   font-size: 15px;
 }
