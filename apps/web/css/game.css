@@ -150,6 +150,16 @@ h1 {
   opacity: 0;
 }
 
+.note.missed {
+  background: var(--bad);
+  opacity: 0.6;
+}
+
+/* In Rhythm mode the lane follows the music, frame by frame. */
+#game.moving #strip {
+  transition: none;
+}
+
 .note.current {
   box-shadow: 0 0 0 3px #fff;
 }
