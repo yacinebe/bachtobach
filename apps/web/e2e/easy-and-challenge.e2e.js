@@ -11,15 +11,15 @@ const progress = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("
 
 test("the easy version has fewer notes and earns two stars", async (t) => {
   const page = await open(t);
-  await page.goto(game("ode-to-joy", "&unlock=all"));
-  await page.click("#easy");
-  await page.waitForURL("**easy=1");
+  await page.goto(`${site}apps/web/levels.html?unlock=all`);
+  await page.selectOption("select[name=version]", "easy");
+  await page.goto(game("ode-to-joy"));
   const easy = easyVersion(level);
   assert.equal(await page.locator(".note").count(), easy.notes.length);
   await start(page);
   await press(page, midis(easy.notes));
   await page.waitForSelector("#result[open]");
-  assert.match(await page.innerText("#result"), /try the full version/);
+  assert.match(await page.innerText("#result"), /try it with all the notes/);
   assert.equal((await progress(page))["ode-to-joy"].stars, 2);
 });
 

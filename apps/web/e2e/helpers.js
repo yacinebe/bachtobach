@@ -50,8 +50,24 @@ export async function open(t, options = {}) {
 
 export const game = (level, extra = "") => `${site}apps/web/game.html?level=${level}${extra}`;
 
+/** Save settings without going through the level page. Says if anything changed. */
+export const choose = (page, settings) =>
+  page.evaluate((wanted) => {
+    let changed = false;
+    for (const [name, value] of Object.entries(wanted)) {
+      const before = localStorage.getItem(`bachtobach.${name}`) ?? { mode: "normal" }[name];
+      localStorage.setItem(`bachtobach.${name}`, value);
+      changed ||= before !== value;
+    }
+    return changed;
+  }, settings);
+
 export async function start(page, { mode = "normal", listen = false } = {}) {
-  await page.check(`input[name="mode"][value="${mode}"]`);
+  // As if chosen on the level page. A challenge link brings its own mode.
+  if (await choose(page, { mode })) {
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+  }
   await page.click(`#intro button[value="${listen ? "listen" : "play"}"]`);
   // The game starts when the dialog's close event has run.
   await page.waitForFunction(() => document.getElementById("message").textContent !== "");
