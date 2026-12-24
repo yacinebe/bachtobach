@@ -22,6 +22,7 @@ song needs the internet.
 - **Easy version** of any level with quick notes or black keys.
 - **Both hands**: a bass note for each bar, worked out from the melody.
 - **Challenge a friend** with a link that holds your score, and the song if it is one of yours.
+- **Take your songs and stars** to another device with a file.
 - **Fix a note** in a song the engine made.
 
 ## Run it
@@ -90,6 +91,7 @@ size and the picture are worked out from the melody. The tests check that the le
 | `level-maker.js` | What Claude is asked, and the checks on its answer |
 | `songs.js` | "My songs", and the call to the song engine |
 | `game.js`, `audio.js` | The game screen and the sound |
+| `backup.js` | The file that takes songs and stars to another device |
 | `map.js` | The level map |
 | `offline.js`, `../sw.js` | Install and offline play. A new file must be added to the list in `sw.js`: a test checks it |
 

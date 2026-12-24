@@ -7,7 +7,7 @@ const CACHE = "bachtobach-1";
 const CODE = [
   "index.html", "levels.html", "game.html", "edit.html", "manifest.webmanifest",
   ...["base", "landing", "levels", "game", "edit"].map((name) => `css/${name}.css`),
-  ...["audio", "challenge", "easy", "edit", "editor", "engine", "game", "hands", "level-maker", "levels", "map", "offline",
+  ...["audio", "backup", "challenge", "easy", "edit", "editor", "engine", "game", "hands", "level-maker", "levels", "map", "offline",
     "progress", "rhythm", "score", "settings", "songs", "startup", "stave", "view"].map((name) => `scripts/${name}.js`),
   "vendor/tone.min.js",
 ];

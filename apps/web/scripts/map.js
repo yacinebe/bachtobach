@@ -1,3 +1,4 @@
+import { MAX_SIZE, readBackup, writeBackup } from "./backup.js";
 import { levels, worlds } from "./levels.js";
 import { isOpen, loadProgress, setUnlockAll, starsOf, totalStars, updateUnlockAll } from "./progress.js";
 import { readSetting, saveSetting, SETTINGS } from "./settings.js";
@@ -77,6 +78,46 @@ $("unlock").addEventListener("click", () => {
   // From now on the button decides, not the address.
   history.replaceState(null, "", location.pathname + location.hash);
   render();
+});
+
+/* -------------------------------------------------------- To another device */
+
+// A page inside claude.ai may not save files.
+$("backup").hidden = Boolean(window.claude);
+
+$("backup_save").addEventListener("click", async () => {
+  const file = new File([writeBackup(window.localStorage)], "bach-to-bach.json", { type: "application/json" });
+  // On a phone, the share sheet can send it straight to the other device.
+  if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+    try {
+      return await navigator.share({ files: [file] });
+    } catch (error) {
+      if (error.name === "AbortError") return;
+    }
+  }
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = file.name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+  $("backup_status").textContent = "Saved as bach-to-bach.json. Open it here on your other device.";
+});
+
+$("backup_open").addEventListener("click", () => $("backup_file").click());
+
+$("backup_file").addEventListener("change", async ({ target }) => {
+  const [file] = target.files;
+  if (!file) return;
+  try {
+    if (file.size > MAX_SIZE) throw new Error("This is not a file from Bach to Bach.");
+    const added = readBackup(window.localStorage, await file.text());
+    renderSettings();
+    render();
+    $("backup_status").textContent = `Done. ${added} ${added === 1 ? "song" : "songs"} added, and your best stars kept.`;
+  } catch (error) {
+    $("backup_status").textContent = error.message;
+  }
+  target.value = ""; // so the same file can be opened again
 });
 
 /* ------------------------------------------------------- Song name to level */

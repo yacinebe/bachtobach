@@ -64,6 +64,16 @@
       <ul class="grid"></ul>
     </section>
     <div id="worlds"></div>
+    <section id="backup" aria-labelledby="backup_title">
+      <h2 id="backup_title">Take it with you</h2>
+      <p>Your songs and stars live in this browser. Save them to a file, and open it on your other device.</p>
+      <div class="actions">
+        <button id="backup_save">Save to a file</button>
+        <button id="backup_open">Open a file</button>
+        <input id="backup_file" type="file" accept=".json,application/json" hidden>
+      </div>
+      <p id="backup_status" role="status"></p>
+    </section>
     <p id="key_info" hidden>New songs use your Claude API key. <button id="key_forget">Forget the key</button></p>
   </main>
 </body>
