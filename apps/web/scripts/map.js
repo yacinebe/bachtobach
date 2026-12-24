@@ -160,6 +160,14 @@ $("mine").addEventListener("click", (event) => {
   }
 });
 
+// A tab left open on a phone comes back as it was, days later. Load it again, so it is the latest version.
+const STALE = 10 * 60_000;
+let leftAt = Date.now();
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) leftAt = Date.now();
+  else if (Date.now() - leftAt > STALE && !making && !$("song").value && !document.querySelector("dialog[open]")) location.reload();
+});
+
 // Also runs when the browser's back button brings the page back from its cache.
 window.addEventListener("pageshow", () => {
   renderSettings();
