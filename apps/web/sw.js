@@ -53,10 +53,16 @@ async function keptFirst(request, key) {
 
 async function networkFirst(request, key) {
   try {
-    const response = await fetch(request);
+    // GitHub Pages tells browsers to keep files for ten minutes. Always ask if there is a newer one,
+    // or a new page could run with an old script.
+    const response = await fetch(request, { cache: "no-cache" });
     if (response.ok) {
       const copy = response.clone();
       caches.open(CACHE).then((cache) => cache.put(key, copy)).catch(() => {});
+      // The browser also keeps scripts in memory for as long as the site says. Tell it to ask every time.
+      const headers = new Headers(response.headers);
+      headers.set("cache-control", "no-cache");
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
     }
     return response;
   } catch (error) {
