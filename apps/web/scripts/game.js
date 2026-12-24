@@ -1,6 +1,7 @@
 import { loadPiano, noteOff, noteOn, setTempo, startPlayback, stopPlayback } from "./audio.js";
 import { createRun, isBlack, keyRange, MODES, multiplier, press, starsFor, tick, toPitch, twoStarMistakes } from "./engine.js";
 import { levels, worlds } from "./levels.js";
+import { loadSongs } from "./songs.js";
 import { isOpen, loadProgress, recordResult, starsOf, updateUnlockAll } from "./progress.js";
 import { rollSvg, starsHtml } from "./view.js";
 
@@ -20,9 +21,10 @@ const MAX_BPM = 220;
 
 const wanted = new URLSearchParams(location.search).get("level");
 const progress = loadProgress(window.localStorage);
-const level = levels.find((l) => l.id === wanted) ?? levels.find((l) => !starsOf(progress, l.id)) ?? levels[0];
+const mySong = loadSongs(window.localStorage).find((l) => l.id === wanted);
+const level = mySong ?? levels.find((l) => l.id === wanted) ?? levels.find((l) => !starsOf(progress, l.id)) ?? levels[0];
 const unlockAll = updateUnlockAll(window.localStorage, location.search);
-const isLocked = !unlockAll && !isOpen(progress, worlds, level.id);
+const isLocked = !mySong && !unlockAll && !isOpen(progress, worlds, level.id);
 
 let mode = readSetting("mode", MODES, "normal");
 let names = readSetting("names", NAMES, "letters");
@@ -280,10 +282,11 @@ function stopListening() {
 
 function showIntro() {
   $("art").innerHTML = level.picture ? `<img src="${level.picture}" alt="">` : rollSvg(level);
-  $("intro_number").textContent = `Level ${level.number}, ${worlds.find((w) => w.id === level.world).title}`;
+  $("intro_number").textContent = mySong ? "My songs" : `Level ${level.number}, ${worlds.find((w) => w.id === level.world).title}`;
   $("intro_title").textContent = level.title;
   $("intro_composer").textContent = level.composer;
   $("intro_story").textContent = level.story;
+  $("intro_doubt").hidden = !mySong || level.confidence === "high";
   $("intro").returnValue = "";
   $("intro").showModal();
 }
@@ -292,7 +295,7 @@ function showResult() {
   const won = run.status === "finished";
   const stars = starsFor(run);
   const saved = won ? recordResult(window.localStorage, level.id, { stars, score: run.score, mode }) : null;
-  const next = levels[level.number]; // numbers start at 1, so this is the one after
+  const next = mySong ? undefined : levels[level.number]; // numbers start at 1, so this is the one after
   const nextOpen = next && (unlockAll || isOpen(loadProgress(window.localStorage), worlds, next.id));
 
   let text = won ? level.success : `You reached note ${run.furthest} of ${level.notes.length}. Practice mode has no clock.`;
@@ -378,7 +381,7 @@ function listenToInput() {
 function start() {
   document.title = `${level.title} - Bach to Bach`;
   document.documentElement.style.setProperty("--world", level.color);
-  $("level_text").textContent = `Level ${level.number}`;
+  $("level_text").textContent = mySong ? "My songs" : `Level ${level.number}`;
   $("title_text").textContent = level.title;
   $("modes").insertAdjacentHTML("beforeend", Object.entries(MODES).map(([id, { name, rule }]) =>
     `<label><input type="radio" name="mode" value="${id}" ${id === mode ? "checked" : ""}><span>${name}</span><small>${rule}</small></label>`

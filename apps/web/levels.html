@@ -18,7 +18,22 @@
     </div>
     <p id="total"></p>
   </header>
-  <main id="worlds"></main>
+  <main>
+    <form id="maker">
+      <label for="song">Play any song</label>
+      <div>
+        <input id="song" name="song" type="search" required maxlength="100" autocomplete="off" placeholder="Type a song name">
+        <button class="primary">Make the level</button>
+      </div>
+      <p id="maker_status" role="status">Add the artist if several songs share the name.</p>
+    </form>
+    <section class="world" id="mine" hidden>
+      <h2>My songs</h2>
+      <p>Made from a song name, and kept in this browser.</p>
+      <ul class="grid"></ul>
+    </section>
+    <div id="worlds"></div>
+  </main>
 </body>
 
 </html>

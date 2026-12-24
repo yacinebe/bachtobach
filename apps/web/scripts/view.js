@@ -1,5 +1,9 @@
 // Small pieces of markup shared by the level map and the game.
 
+const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+/** For text that did not come from our own catalogue. */
+export const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ENTITIES[c]);
+
 /** The melody as a piano roll, used as the picture of a level. */
 export function rollSvg(level) {
   const midis = level.notes.map((n) => n.midi);
