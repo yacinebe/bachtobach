@@ -1,9 +1,9 @@
 import { click, loadPiano, noteOff, noteOn, setTempo, startPlayback, stopPlayback } from "./audio.js";
-import { createRun, isBlack, keyRange, MODES, multiplier, press, starsFor, tick, toPitch, twoStarMistakes } from "./engine.js";
+import { createRun, hardestPhrase, isBlack, keyRange, MODES, multiplier, press, starsFor, tick, toPitch, twoStarMistakes } from "./engine.js";
 import { levels, worlds } from "./levels.js";
 import { loadSongs } from "./songs.js";
 import { isOpen, loadProgress, recordResult, starsOf, updateUnlockAll } from "./progress.js";
-import { accuracy, COUNT_IN, createRhythmRun, pass, rhythmStars, strike } from "./rhythm.js";
+import { accuracy, COUNT_IN, createRhythmRun, DRILL_SPEEDS, nextDrillStep, pass, rhythmStars, strike } from "./rhythm.js";
 import { rollSvg, starsHtml } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
@@ -30,6 +30,7 @@ const isLocked = !mySong && !unlockAll && !isOpen(progress, worlds, level.id);
 let mode = readSetting("mode", MODES, "normal");
 let names = readSetting("names", NAMES, "letters");
 let bpm = level.bpm;
+let drill = null; // while practising the hard bit: { phrase, step }
 let run = newRun();
 let clock = null; // interval id, running from the first note to the end
 let listening = false;
@@ -40,7 +41,12 @@ const keys = new Map(); // midi -> { element, left, width } with positions in %
 const shortcuts = new Map(); // KeyboardEvent.code -> midi
 
 function newRun() {
-  return mode === "rhythm" ? createRhythmRun(level) : createRun(level, mode);
+  return inTime() ? createRhythmRun(level, drill?.phrase) : createRun(level, mode);
+}
+
+/** The music sets the pace, rather than the player. */
+function inTime() {
+  return drill !== null || mode === "rhythm";
 }
 
 function readSetting(name, allowed, fallback) {
@@ -179,22 +185,23 @@ function showPosition(index) {
 function render(text = "", tone = "") {
   $("score").textContent = `${run.score} pts`;
   $("combo").textContent = `Combo ${run.combo}${multiplier(run.combo) > 1 ? ` (x${multiplier(run.combo)})` : ""}`;
-  $("chrono").textContent = run.timeLeft === null ? (mode === "rhythm" ? "In time" : "No clock") : `${run.timeLeft} s`;
+  $("chrono").textContent = run.timeLeft === null ? (drill ? `${DRILL_SPEEDS[drill.step] * 100}% speed` : inTime() ? "In time" : "No clock") : `${run.timeLeft} s`;
   $("message").textContent = text;
   $("message").className = tone;
   $("progress").firstElementChild.style.width = `${(run.index / level.notes.length) * 100}%`;
   $("tempo").textContent = `${bpm} bpm`;
 
-  if (!listening && mode !== "rhythm") showPosition(run.index);
-  const hinted = mode !== "virtuoso" && !listening && run.status === "playing" ? level.notes[run.index].midi : null;
+  if (!listening && !inTime()) showPosition(run.index);
+  const hinted = (mode !== "virtuoso" || drill) && !listening && run.status === "playing" ? level.notes[run.index].midi : null;
   for (const [midi, { element }] of keys) element.classList.toggle("hint", midi === hinted);
 }
 
 function renderNames() {
-  const shown = mode === "virtuoso" ? NAMES.none : NAMES[names];
+  const hidden = mode === "virtuoso" && !drill;
+  const shown = hidden ? NAMES.none : NAMES[names];
   $("names").textContent = NAMES[names].button;
   $("names").setAttribute("aria-label", `Note names: ${NAMES[names].button}`);
-  $("names").hidden = mode === "virtuoso";
+  $("names").hidden = hidden;
   for (const [midi, { element }] of keys) element.querySelector("span").textContent = shown.of(toPitch(midi));
   level.notes.forEach((note, i) => (blocks[i].textContent = shown.of(note.pitch)));
 }
@@ -203,7 +210,7 @@ function renderNames() {
 
 function play(midi) {
   noteOn(toPitch(midi));
-  if (mode === "rhythm") return playInTime(midi);
+  if (inTime()) return playInTime(midi);
   if (listening) stopListening();
   if (run.status !== "playing") return;
   startClock();
@@ -229,7 +236,7 @@ function play(midi) {
 
 function playInTime(midi) {
   if (listening) return restart(); // a key stops the demo, then the count-in starts
-  if (frame === null || beat < -0.5) return; // free playing before the music starts
+  if (frame === null || beat < musicStart() - 0.5) return; // free playing before the music starts
   const event = strike(run, toPitch(midi), beat, bpm);
   if (event.type === "ignored") return;
   if (event.type === "stray") {
@@ -241,11 +248,18 @@ function playInTime(midi) {
   render(event.type === "perfect" ? "Perfect!" : event.late ? "Good, a bit late" : "Good, a bit early", "good");
 }
 
+/** The beat where the count-in ends. */
+const musicStart = () => (drill ? Math.floor(level.notes.find((note) => note.phrase === drill.phrase).start) : 0);
+
 function startMusic() {
-  beat = -COUNT_IN - 0.5;
+  const zero = musicStart();
+  beat = zero - COUNT_IN - 0.5;
   let last = null;
   let ticked = Math.floor(beat);
-  blocks.forEach((block) => block.classList.remove("done", "missed", "current"));
+  blocks.forEach((block, i) => {
+    block.classList.remove("missed", "current");
+    block.classList.toggle("done", run.judged[i] === "skipped");
+  });
   $("game").classList.add("moving");
 
   const step = (now) => {
@@ -259,8 +273,8 @@ function startMusic() {
     if (Math.floor(beat) > ticked) {
       ticked = Math.floor(beat);
       click();
-      if (ticked < 0) render(String(-ticked));
-      else if (ticked === 0) render("Play!");
+      if (ticked < zero) render(String(zero - ticked));
+      else if (ticked === zero) render("Play!");
     }
 
     const lost = pass(run, beat, bpm);
@@ -268,7 +282,8 @@ function startMusic() {
     if (lost.length) render("Missed", "bad");
     if (run.status === "finished") {
       stopMusic();
-      showResultSoon();
+      if (drill) nextInDrill();
+      else showResultSoon();
     }
   };
   frame = requestAnimationFrame(step);
@@ -277,6 +292,37 @@ function startMusic() {
 function stopMusic() {
   cancelAnimationFrame(frame);
   frame = null;
+}
+
+/* Practise the hard bit: one phrase, slowly, then faster. */
+
+function startDrill(phrase) {
+  drill = { phrase, step: 0 };
+  setBpm(Math.round(level.bpm * DRILL_SPEEDS[0]));
+  restart();
+}
+
+function endDrill() {
+  if (!drill) return;
+  drill = null;
+  setBpm(level.bpm);
+}
+
+function nextInDrill() {
+  const { step } = drill;
+  drill.step = nextDrillStep(step, run);
+  if (drill.step === DRILL_SPEEDS.length) {
+    drill.step = step;
+    render("You've got it!", "good");
+    return showResultSoon();
+  }
+  render(drill.step > step ? "Good! Now a little faster." : drill.step < step ? "Let's slow down." : "Once more!", "good");
+  const ended = run;
+  setTimeout(() => {
+    if (run !== ended || !drill) return;
+    setBpm(Math.round(level.bpm * DRILL_SPEEDS[drill.step]));
+    restart();
+  }, 1200);
 }
 
 /* ------------------------------------------------------- Clock and controls */
@@ -306,31 +352,32 @@ function restart() {
   run = newRun();
   renderNames();
   $("game").classList.remove("moving");
-  render(mode === "rhythm" ? "Get ready" : "Your turn!");
-  if (mode === "rhythm") startMusic();
+  render(inTime() ? "Get ready" : "Your turn!");
+  if (inTime()) startMusic();
 }
 
 /** Back to the player after the demo. */
 function yourTurn() {
-  if (mode === "rhythm") return restart();
+  if (inTime()) return restart();
   stopListening();
   render("Your turn!");
 }
 
-function changeTempo(step) {
-  bpm = Math.min(MAX_BPM, Math.max(MIN_BPM, bpm + step));
+function setBpm(wanted) {
+  bpm = Math.min(MAX_BPM, Math.max(MIN_BPM, wanted));
   setTempo(bpm);
   $("tempo").textContent = `${bpm} bpm`;
 }
 
 function toggleListening() {
   if (listening) return yourTurn();
+  const notes = drill ? level.notes.filter((note) => note.phrase === drill.phrase) : level.notes;
   listening = startPlayback(
-    level,
-    (index) => {
+    notes,
+    (note) => {
       if (!listening) return;
-      showPosition(index);
-      flash(level.notes[index].midi, "right");
+      showPosition(level.notes.indexOf(note));
+      flash(note.midi, "right");
     },
     yourTurn
   );
@@ -339,7 +386,7 @@ function toggleListening() {
   $("game").classList.remove("moving");
   $("piece_button").textContent = "Stop";
   render("Listen...");
-  showPosition(0);
+  showPosition(level.notes.indexOf(notes[0]));
 }
 
 function stopListening() {
@@ -368,36 +415,54 @@ function showResultSoon() {
 }
 
 function showResult() {
-  const inTime = mode === "rhythm";
-  const stars = inTime ? rhythmStars(run) : starsFor(run);
+  if (drill) return showDrillResult();
+  const rhythm = mode === "rhythm";
+  const stars = rhythm ? rhythmStars(run) : starsFor(run);
   const won = stars > 0;
   const saved = won ? recordResult(window.localStorage, level.id, { stars, score: run.score, mode }) : null;
   const next = mySong ? undefined : levels[level.number]; // numbers start at 1, so this is the one after
   const nextOpen = next && (unlockAll || isOpen(loadProgress(window.localStorage), worlds, next.id));
 
   let text = won ? level.success : `You reached note ${run.furthest} of ${level.notes.length}. Practice mode has no clock.`;
-  if (inTime) text = rhythmAdvice(stars);
+  if (rhythm) text = rhythmAdvice(stars);
   else if (won && stars === 3) text += " And not one mistake!";
   else if (won && mode === "practice") text += " Play it in Normal mode to earn more stars.";
   else if (won && stars === 1) text += ` Make at most ${twoStarMistakes(level)} mistake${twoStarMistakes(level) > 1 ? "s" : ""} for two stars.`;
   else if (won) text += " Make no mistakes for three stars.";
 
   $("result_stars").innerHTML = starsHtml(stars);
-  $("result_title").textContent = !won ? (inTime ? "Not yet" : "Time's up") : stars === 3 ? (inTime ? "Right on the beat!" : "Perfect!") : "Level passed";
+  $("result_title").textContent = !won ? (rhythm ? "Not yet" : "Time's up") : stars === 3 ? (rhythm ? "Right on the beat!" : "Perfect!") : "Level passed";
   $("result_text").textContent = text;
   $("result_numbers").innerHTML = [
     [saved?.newBest ? "New best score" : "Score", run.score],
     ["Best combo", run.bestCombo],
-    ...(inTime
+    ...(rhythm
       ? [["Perfect", run.perfect], ["Good", run.good], ["Missed", run.missed], ["Wrong keys", run.strays]]
       : [["Mistakes", run.mistakes]]),
   ].map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("");
 
-  const again = '<button id="again">Play again</button>';
+  const phrase = hardestPhrase(run);
+  const again = '<button id="again">Play again</button>' + (phrase === null ? "" : '<button id="drill">Practise the hard bit</button>');
   $("result_actions").innerHTML = won
     ? (nextOpen ? `<a class="button primary" href="./game.html?level=${next.id}">Next level</a>` : "") + again + '<a class="button" href="./levels.html">Levels</a>'
     : again + '<a class="button" href="./levels.html">Levels</a>';
   $("again").addEventListener("click", () => $("result").close());
+  $("drill")?.addEventListener("click", () => {
+    $("result").close("drill");
+    startDrill(phrase);
+  });
+  $("result").returnValue = "";
+  $("result").showModal();
+}
+
+function showDrillResult() {
+  $("result_stars").innerHTML = "";
+  $("result_title").textContent = "You've got it!";
+  $("result_text").textContent = "You can play the hard bit at full speed. Now try the whole piece.";
+  $("result_numbers").innerHTML = "";
+  $("result_actions").innerHTML = '<button id="again" class="primary">Play the whole piece</button><a class="button" href="./levels.html">Levels</a>';
+  $("again").addEventListener("click", () => $("result").close());
+  $("result").returnValue = "";
   $("result").showModal();
 }
 
@@ -445,9 +510,12 @@ function listenToInput() {
   window.addEventListener("blur", () => [...held.keys()].forEach(up));
 
   $("piece_button").addEventListener("click", toggleListening);
-  $("plus").addEventListener("click", () => changeTempo(10));
-  $("minus").addEventListener("click", () => changeTempo(-10));
-  $("restart").addEventListener("click", restart);
+  $("plus").addEventListener("click", () => setBpm(bpm + 10));
+  $("minus").addEventListener("click", () => setBpm(bpm - 10));
+  $("restart").addEventListener("click", () => {
+    endDrill();
+    restart();
+  });
   $("names").addEventListener("click", () => {
     const all = Object.keys(NAMES);
     names = all[(all.indexOf(names) + 1) % all.length];
@@ -458,10 +526,13 @@ function listenToInput() {
   $("intro").addEventListener("close", () => {
     mode = document.querySelector('input[name="mode"]:checked').value;
     saveSetting("mode", mode);
+    endDrill();
     restart();
     if ($("intro").returnValue === "listen") toggleListening();
   });
-  $("result").addEventListener("close", showIntro);
+  $("result").addEventListener("close", () => {
+    if ($("result").returnValue !== "drill") showIntro();
+  });
 }
 
 /* ------------------------------------------------------------------- Start */

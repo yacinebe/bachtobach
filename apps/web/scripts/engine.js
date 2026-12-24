@@ -63,6 +63,7 @@ export function createRun(level, mode) {
     combo: 0,
     bestCombo: 0,
     mistakes: 0,
+    trouble: {}, // phrase -> mistakes made in it
     timeLeft: timeLimit(level, mode),
     status: "playing", // playing | finished | timeout
   };
@@ -98,12 +99,23 @@ export function press(run, pitch) {
   }
 
   run.combo = 0;
-  run.mistakes++;
+  countMistake(run, expected.phrase);
   run.score = Math.max(0, run.score - MISS_POINTS);
   const from = run.index;
   if (run.mode === "virtuoso") run.index = 0;
   else if (run.mode === "normal") run.index = notes.findIndex((n) => n.phrase === expected.phrase);
   return { type: "miss", direction: played > expected.midi ? "high" : "low", lost: from - run.index };
+}
+
+export function countMistake(run, phrase) {
+  run.mistakes++;
+  run.trouble[phrase] = (run.trouble[phrase] ?? 0) + 1;
+}
+
+/** The phrase with the most mistakes, or null after a clean run. */
+export function hardestPhrase(run) {
+  const [worst] = Object.entries(run.trouble).sort((a, b) => b[1] - a[1]);
+  return worst ? Number(worst[0]) : null;
 }
 
 /** One second of the clock. */

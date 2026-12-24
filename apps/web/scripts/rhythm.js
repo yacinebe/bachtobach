@@ -1,17 +1,21 @@
 // Rules of Rhythm mode: the notes come at the speed of the music, and each one is
 // judged on how close to its time it was played. No DOM and no audio in here.
 
-import { createRun, multiplier, toMidi } from "./engine.js";
+import { countMistake, createRun, multiplier, toMidi } from "./engine.js";
 
 /** Seconds around a note. */
 export const PERFECT = 0.07;
 export const GOOD = 0.16;
 export const COUNT_IN = 4; // beats
 
-export function createRhythmRun(level) {
+/** With a `phrase`, only its notes count. */
+export function createRhythmRun(level, phrase = null) {
+  const judged = level.notes.map((note) => (phrase === null || note.phrase === phrase ? null : "skipped"));
   return {
     ...createRun(level, "rhythm"),
-    judged: level.notes.map(() => null), // "perfect" | "good" | "miss"
+    judged, // "perfect" | "good" | "miss" | "skipped"
+    index: judged.indexOf(null),
+    total: judged.filter((verdict) => verdict === null).length,
     perfect: 0,
     good: 0,
     missed: 0,
@@ -36,7 +40,7 @@ export function strike(run, pitch, beat, bpm) {
 
   if (index < 0) {
     run.strays++;
-    run.mistakes++;
+    countMistake(run, notes[run.index].phrase);
     run.combo = 0;
     return { type: "stray" };
   }
@@ -58,7 +62,7 @@ export function pass(run, beat, bpm) {
   run.level.notes.forEach((note, i) => {
     if (run.judged[i] || ((beat - note.start) * 60) / bpm <= GOOD) return;
     run.missed++;
-    run.mistakes++;
+    countMistake(run, note.phrase);
     run.combo = 0;
     judge(run, i, "miss");
     lost.push(i);
@@ -67,7 +71,7 @@ export function pass(run, beat, bpm) {
 }
 
 /** From 0 to 1. A good hit is worth two thirds of a perfect one, and a wrong key takes back a third. */
-export const accuracy = (run) => Math.max(0, (run.perfect + (run.good * 2) / 3 - run.strays / 3) / run.level.notes.length);
+export const accuracy = (run) => Math.max(0, (run.perfect + (run.good * 2) / 3 - run.strays / 3) / run.total);
 
 export function rhythmStars(run) {
   if (run.status !== "finished") return 0;
@@ -75,3 +79,10 @@ export function rhythmStars(run) {
   const stars = reached >= 0.85 ? 3 : reached >= 0.65 ? 2 : reached >= 0.4 ? 1 : 0;
   return run.slowed ? Math.min(2, stars) : stars;
 }
+
+/* The hard bit: one phrase in a loop, slowly first. */
+
+export const DRILL_SPEEDS = [0.6, 0.8, 1];
+
+/** After one time through the phrase: the next speed to play it at, as an index. Past the end, the phrase is learned. */
+export const nextDrillStep = (step, run) => (accuracy(run) >= 0.65 ? step + 1 : accuracy(run) < 0.3 ? Math.max(0, step - 1) : step);

@@ -67,6 +67,28 @@ export const press = (page, midis) =>
     }
   }, [midis].flat());
 
+/** A player who presses each key when its note reaches the keyboard. */
+export const playByEye = (page) =>
+  page.evaluate(() => {
+    const lane = document.getElementById("lane");
+    const played = new Set();
+    const look = () => {
+      requestAnimationFrame(look);
+      if (!document.getElementById("game").classList.contains("moving")) return played.clear();
+      const bottom = lane.getBoundingClientRect().bottom - 8;
+      document.querySelectorAll(".note").forEach((note, i) => {
+        const box = note.getBoundingClientRect();
+        if (box.bottom < bottom) return played.delete(i);
+        if (played.has(i) || note.matches(".done, .missed")) return;
+        played.add(i);
+        const key = [...document.querySelectorAll(".key")].find((k) => Math.abs(k.getBoundingClientRect().left + 2 - box.left) < 2);
+        key.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1, button: 0 }));
+        window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1 }));
+      });
+    };
+    look();
+  });
+
 /** What Claude would answer for a small song. */
 export const ANSWER = {
   found: true, reason: "", title: "<b>Test</b> Song", composer: "A & B", bpm: 100, beatsPerBar: 4, confidence: "medium",
