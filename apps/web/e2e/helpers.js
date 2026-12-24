@@ -35,7 +35,7 @@ after(async () => {
 
 /** A page in a fresh browser profile. The test fails if the page throws or misses a file. */
 export async function open(t, options = {}) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...options });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: "block", ...options });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   const errors = [];

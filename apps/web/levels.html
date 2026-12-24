@@ -5,9 +5,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Levels - Bach to Bach</title>
+  <meta name="theme-color" content="#121318">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-180.png">
   <link rel="stylesheet" href="./css/base.css">
   <link rel="stylesheet" href="./css/levels.css">
   <script type="module" src="./scripts/map.js"></script>
+  <script type="module" src="./scripts/offline.js"></script>
 </head>
 
 <body>
@@ -16,7 +21,10 @@
       <a href="./index.html">Bach to Bach</a>
       <h1>Choose a level</h1>
     </div>
-    <p id="total"></p>
+    <div>
+      <p id="total"></p>
+      <button id="install" hidden>Install the game</button>
+    </div>
   </header>
   <main>
     <form id="maker">

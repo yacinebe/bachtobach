@@ -1,0 +1,16 @@
+{
+  "name": "Bach to Bach",
+  "short_name": "Bach to Bach",
+  "description": "Learn the piano by playing the tunes you love. Type a song name and play it.",
+  "id": "./levels.html",
+  "start_url": "./levels.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#121318",
+  "theme_color": "#121318",
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
