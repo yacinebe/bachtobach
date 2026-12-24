@@ -4,6 +4,7 @@ import { loadPiano, noteOff, noteOn, setTempo, startPlayback, stopPlayback } fro
 import { addAfter, move, problem, readSteps, remove, stretch, toggleRest, writeSteps } from "./edit.js";
 import { parsePiece, toPitch } from "./engine.js";
 import { loadSongs, saveSong } from "./songs.js";
+import { NAMES } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
 const BEAT = 64; // pixels
@@ -28,7 +29,7 @@ function render(message = "") {
   let beat = 0;
   const parts = steps.map((step, i) => {
     const rest = step.midi === null;
-    const name = rest ? "Silence" : toPitch(step.midi);
+    const name = rest ? "Silence" : nameOf(step.midi);
     const left = beat * BEAT;
     beat += step.beats;
     const line = step.ends && i < steps.length - 1 ? `<i style="left:${beat * BEAT}px"></i>` : "";
@@ -41,7 +42,7 @@ function render(message = "") {
   roll.setAttribute("aria-activedescendant", `step${chosen}`);
 
   const step = steps[chosen];
-  $("current").textContent = message || `Note ${chosen + 1} of ${steps.length}: ${step.midi === null ? "silence" : toPitch(step.midi)}, ${beats(step.beats)}`;
+  $("current").textContent = message || `Note ${chosen + 1} of ${steps.length}: ${step.midi === null ? "silence" : nameOf(step.midi)}, ${beats(step.beats)}`;
   $("current").className = message ? "bad" : "";
   $("tempo").textContent = `${bpm} bpm`;
   $("undo").disabled = !past.length;
@@ -56,6 +57,12 @@ function choose(index, sound = true) {
   render();
   $(`step${chosen}`).scrollIntoView({ block: "nearest", inline: "nearest" });
   if (sound) hear();
+}
+
+/** Named the way the player chose in the game, with the octave. */
+function nameOf(midi) {
+  const pitch = toPitch(midi);
+  return localStorage.getItem("bachtobach.names") === "solfege" ? NAMES.solfege.of(pitch) + pitch.at(-1) : pitch;
 }
 
 let ringing = null;

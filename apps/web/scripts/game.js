@@ -7,18 +7,9 @@ import { loadSongs, saveSong } from "./songs.js";
 import { isOpen, loadProgress, recordResult, starsOf, updateUnlockAll } from "./progress.js";
 import { accuracy, COUNT_IN, createRhythmRun, DRILL_SPEEDS, nextDrillStep, pass, rhythmStars, strike } from "./rhythm.js";
 import { CLEF, drawMelody, xAt } from "./stave.js";
-import { artHtml, starsHtml } from "./view.js";
+import { artHtml, NAMES, starsHtml } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
-
-const NAMES = {
-  letters: { button: "C D E", of: (pitch) => pitch.replace(/\d/, "") },
-  solfege: {
-    button: "Do Ré Mi",
-    of: (pitch) => pitch.replace(/\d/, "").replace(/[A-G]/, (l) => ({ C: "Do", D: "Ré", E: "Mi", F: "Fa", G: "Sol", A: "La", B: "Si" })[l]),
-  },
-  none: { button: "No names", of: () => "" },
-};
 
 const VIEWS = { falling: "Falling notes", stave: "Sheet music" };
 
@@ -248,7 +239,7 @@ function render(text = "", tone = "") {
 function renderNames() {
   const hidden = mode === "virtuoso" && !drill;
   const shown = hidden ? NAMES.none : NAMES[names];
-  $("names").textContent = NAMES[names].button;
+  $("names").textContent = NAMES[names].short;
   $("names").setAttribute("aria-label", `Note names: ${NAMES[names].button}`);
   $("names").hidden = hidden;
   for (const [midi, { element }] of keys) element.querySelector("span").textContent = shown.of(toPitch(midi));
@@ -458,6 +449,8 @@ function showIntro() {
   $("intro_story").textContent = level.story;
   $("intro_doubt").hidden = !mySong || !["medium", "low"].includes(level.confidence);
   if (mySong) $("fix").href = `./edit.html?song=${encodeURIComponent(mySong.id)}`;
+  $("intro_credit").textContent = level.credit ? `Picture: ${level.credit}. The Met, public domain.` : "";
+  $("intro_credit").hidden = !level.credit;
   $("intro_challenge").hidden = !challenge;
   if (challenge) $("intro_challenge").textContent = `A friend scored ${challenge.score} in ${MODES[challenge.mode].name} mode. Can you beat it?`;
   $("easy").hidden = !simpler || Boolean(challenge);
@@ -623,12 +616,15 @@ function listenToInput() {
     const all = Object.keys(NAMES);
     names = all[(all.indexOf(names) + 1) % all.length];
     saveSetting("names", names);
+    document.querySelector(`input[name="names"][value="${names}"]`).checked = true;
     renderNames();
   });
 
   $("intro").addEventListener("close", () => {
     mode = document.querySelector('input[name="mode"]:checked').value;
     saveSetting("mode", mode);
+    names = document.querySelector('input[name="names"]:checked').value;
+    saveSetting("names", names);
     endDrill();
     restart();
     if ($("intro").returnValue === "listen") toggleListening();
@@ -651,6 +647,9 @@ function start() {
 
   $("backdrop").hidden = !level.picture;
   if (level.picture) $("backdrop").innerHTML = artHtml(level) + artHtml(level);
+  $("name_choices").insertAdjacentHTML("beforeend", Object.entries(NAMES).map(([id, { button }]) =>
+    `<label><input type="radio" name="names" value="${id}" ${id === names ? "checked" : ""}><span>${button}</span></label>`
+  ).join(""));
   buildPiano();
   buildLane();
   buildStave();

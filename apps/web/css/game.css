@@ -414,6 +414,19 @@ fieldset label:has(:checked) {
   background: var(--panel-2);
 }
 
+#name_choices {
+  grid-template-columns: repeat(3, auto);
+  justify-content: start;
+}
+
+#name_choices legend {
+  padding-bottom: 8px;
+}
+
+#intro_credit {
+  font-size: 13px;
+}
+
 fieldset input {
   accent-color: var(--world);
 }
@@ -483,13 +496,14 @@ fieldset small {
   }
 
   #controls {
+    gap: 6px;
     width: 100%;
   }
 
   #controls button,
   #controls .button {
-    padding-inline: 10px;
-    font-size: 15px;
+    padding-inline: 8px;
+    font-size: 14px;
   }
 
   #status {
