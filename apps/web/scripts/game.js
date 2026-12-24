@@ -7,7 +7,7 @@ import { loadSongs, saveSong } from "./songs.js";
 import { isOpen, loadProgress, recordResult, starsOf, updateUnlockAll } from "./progress.js";
 import { accuracy, COUNT_IN, createRhythmRun, DRILL_SPEEDS, nextDrillStep, pass, rhythmStars, strike } from "./rhythm.js";
 import { CLEF, drawMelody, xAt } from "./stave.js";
-import { rollSvg, starsHtml } from "./view.js";
+import { artHtml, starsHtml } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -451,7 +451,7 @@ function stopListening() {
 /* ----------------------------------------------------------------- Dialogs */
 
 function showIntro() {
-  $("art").innerHTML = level.picture ? `<img src="${level.picture}" alt="">` : rollSvg(level);
+  $("art").innerHTML = artHtml(level);
   $("intro_number").textContent = (isSong ? "My songs" : `Level ${level.number}, ${worlds.find((w) => w.id === level.world).title}`) + (easy ? ", easy version" : "");
   $("intro_title").textContent = level.title;
   $("intro_composer").textContent = level.composer;
@@ -491,6 +491,8 @@ function showResult() {
   else if (won && stars === 1) text += ` Make at most ${twoStarMistakes(level)} mistake${twoStarMistakes(level) > 1 ? "s" : ""} for two stars.`;
   else if (won) text += " Make no mistakes for three stars.";
 
+  $("result_art").hidden = !won || !level.picture;
+  if (level.picture) $("result_art").innerHTML = artHtml(level);
   $("result_stars").innerHTML = starsHtml(stars);
   $("result_title").textContent = !won ? (rhythm ? "Not yet" : "Time's up") : stars === 3 ? (rhythm ? "Right on the beat!" : "Perfect!") : "Level passed";
   $("result_text").textContent = text;
@@ -550,6 +552,7 @@ async function share() {
 }
 
 function showDrillResult() {
+  $("result_art").hidden = true;
   $("result_stars").innerHTML = "";
   $("result_title").textContent = "You've got it!";
   $("result_text").textContent = "You can play the hard bit at full speed. Now try the whole piece.";
@@ -646,6 +649,8 @@ function start() {
     `<label><input type="radio" name="mode" value="${id}" ${id === mode ? "checked" : ""}><span>${name}</span><small>${rule}</small></label>`
   ).join(""));
 
+  $("backdrop").hidden = !level.picture;
+  if (level.picture) $("backdrop").innerHTML = artHtml(level) + artHtml(level);
   buildPiano();
   buildLane();
   buildStave();
