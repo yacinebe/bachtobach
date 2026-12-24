@@ -6,7 +6,8 @@ import { levels, worlds } from "./levels.js";
 import { loadSongs, saveSong } from "./songs.js";
 import { isOpen, loadProgress, recordResult, starsOf, updateUnlockAll } from "./progress.js";
 import { accuracy, COUNT_IN, createRhythmRun, DRILL_SPEEDS, nextDrillStep, pass, rhythmStars, strike } from "./rhythm.js";
-import { CLEF, drawMelody, xAt } from "./stave.js";
+import { writtenPitch } from "./score.js";
+import { drawHeader, drawMelody, xAt } from "./stave.js";
 import { readSetting, saveSetting, SETTINGS } from "./settings.js";
 import { artHtml, NAMES, starsHtml } from "./view.js";
 
@@ -150,16 +151,18 @@ function buildLane() {
   });
 }
 
-const PLAYHEAD = 90;
+let playhead = 90; // where the current note stands on the stave
 
 function buildStave() {
-  melody = drawMelody(level.notes, isBlack);
-  const { svg, top, bottom } = melody;
+  melody = drawMelody(level);
+  const { svg, top, bottom, fifths } = melody;
+  const header = drawHeader(fifths, level.bar);
+  playhead = header.width + 44;
   const lines = [0, 10, 20, 30, 40].map((y) => `<path class="staff" d="M-4000 ${y}H8000"/>`).join("");
   $("stave").setAttribute("viewBox", `0 ${top} 340 ${bottom - top}`);
-  $("stave").innerHTML = `${lines}<rect class="playhead" x="${PLAYHEAD - 13}" y="${top}" width="26" height="${bottom - top}" rx="8"/>
-    <g id="score_notes">${svg}</g><rect class="cover" x="-4000" y="${top}" width="4046" height="${bottom - top}"/>
-    ${lines.replaceAll("H8000", "H46")}<g transform="translate(24 0)">${CLEF}</g>`;
+  $("stave").innerHTML = `${lines}<rect class="playhead" x="${playhead - 13}" y="${top}" width="26" height="${bottom - top}" rx="8"/>
+    <g id="score_notes">${svg}</g><rect class="cover" x="-4000" y="${top}" width="${4000 + header.width}" height="${bottom - top}"/>
+    ${lines.replaceAll("H8000", `H${header.width}`)}${header.svg}`;
   staveNotes.push(...document.querySelectorAll("[data-note]"));
 }
 
@@ -172,7 +175,7 @@ function mark(index, name, on = true) {
 /** Bring a beat to the keyboard, and to the marker on the stave. */
 function scrollTo(beat) {
   $("strip").style.transform = `translateY(${beat * pxPerBeat}px)`;
-  $("score_notes").style.transform = `translateX(${PLAYHEAD - xAt(level.notes, melody, beat)}px)`;
+  $("score_notes").style.transform = `translateX(${playhead - xAt(level.notes, melody, beat)}px)`;
 }
 
 function renderView() {
@@ -226,10 +229,9 @@ function renderNames() {
   $("names").textContent = NAMES[names].short;
   $("names").setAttribute("aria-label", `Note names: ${NAMES[names].button}`);
   $("names").hidden = hidden;
-  for (const [midi, { element }] of keys) element.querySelector("span").textContent = shown.of(toPitch(midi));
+  for (const [midi, { element }] of keys) element.querySelector("span").textContent = shown.of(writtenPitch(midi, melody.fifths));
   level.notes.forEach((note, i) => {
-    blocks[i].textContent = shown.of(note.pitch);
-    staveNotes[i].lastElementChild.textContent = shown.of(note.pitch);
+    blocks[i].textContent = staveNotes[i].lastElementChild.textContent = shown.of(writtenPitch(note.midi, melody.fifths));
   });
 }
 

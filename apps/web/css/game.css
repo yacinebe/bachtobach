@@ -214,6 +214,11 @@ h1 {
   stroke-width: 0.8;
 }
 
+#stave .bar {
+  stroke: currentColor;
+  stroke-width: 1;
+}
+
 #stave .thick,
 #stave .clef,
 #stave .open {
@@ -231,6 +236,10 @@ h1 {
 #stave text {
   font-size: 11px;
   text-anchor: middle;
+}
+
+#stave .meter {
+  font-size: 21px;
 }
 
 #stave .small {

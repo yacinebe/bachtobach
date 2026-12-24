@@ -17,17 +17,17 @@ const fromBase64Url = (code) =>
 /** The part of the link after the page address. */
 export function challengeHash({ level, score, mode, easy }) {
   const own = level.id.startsWith("my-");
-  const song = own ? { title: level.title, composer: level.composer, bpm: level.bpm, piece: level.piece } : undefined;
+  const song = own ? { title: level.title, composer: level.composer, bpm: level.bpm, bar: level.bar, pickup: level.pickup, piece: level.piece } : undefined;
   return `#challenge=${toBase64Url(JSON.stringify({ level: own ? undefined : level.id, song, score, mode, easy: easy || undefined }))}`;
 }
 
 const line = (value) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, 80) : "");
 
-function readSong({ title, composer, bpm, piece }) {
+function readSong({ title, composer, bpm, bar, pickup, piece }) {
   const steps = readSteps(piece);
   if (!line(title) || steps.length > 400 || problem(steps)) return null;
   return hydrate({
-    id: `my-${slug(line(title)) || "song"}`, title: line(title), composer: line(composer), bpm: Math.min(200, Math.max(50, Number(bpm))),
+    id: `my-${slug(line(title)) || "song"}`, title: line(title), composer: line(composer), bpm: Math.min(200, Math.max(50, Number(bpm))), bar, pickup,
     story: "A song sent to you by a friend.", success: "Well played!", confidence: "edited", source: "", asked: line(title), piece: writeSteps(steps),
   });
 }

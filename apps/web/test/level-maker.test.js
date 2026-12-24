@@ -27,6 +27,7 @@ test("bars that do not add up are sent back with their place", () => {
 test("pickups and bars shared by two phrases are accepted", () => {
   const level = buildLevel(answer({ phrases: [["G4", "C5 D5 E5 C5", "C5 D5 E5"], ["C5", "C5 D5 E5 C5", "C5:3"]] }));
   assert.equal(parsePiece(level.piece).beats, 16);
+  assert.deepEqual([level.bar, level.pickup], [4, 1]);
 });
 
 test("the melody moves to easy keys near the middle, and keeps its shape", () => {
@@ -64,6 +65,7 @@ test("my songs are saved once, reloaded and deleted", () => {
   saveSong(storage, buildLevel(answer()));
   assert.equal(loadSongs(storage).length, 1);
   assert.equal(loadSongs(storage)[0].notes.length, 17);
+  assert.equal(loadSongs(storage)[0].bar, 4);
   assert.throws(() => saveSong(storage, { id: "my-x", piece: "nonsense" }));
   deleteSong(storage, "my-frere-jacques");
   assert.deepEqual(loadSongs(storage), []);

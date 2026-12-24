@@ -8,7 +8,7 @@ const CODE = [
   "index.html", "levels.html", "game.html", "edit.html", "manifest.webmanifest",
   ...["base", "landing", "levels", "game", "edit"].map((name) => `css/${name}.css`),
   ...["audio", "challenge", "easy", "edit", "editor", "engine", "game", "level-maker", "levels", "map", "offline",
-    "progress", "rhythm", "settings", "songs", "startup", "stave", "view"].map((name) => `scripts/${name}.js`),
+    "progress", "rhythm", "score", "settings", "songs", "startup", "stave", "view"].map((name) => `scripts/${name}.js`),
   "vendor/tone.min.js",
 ];
 // These never change, so the kept copy is used straight away.

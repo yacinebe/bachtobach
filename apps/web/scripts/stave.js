@@ -1,14 +1,12 @@
 // The melody on a treble stave, as SVG. No DOM in here.
-// Units: the five lines are 10 apart, the top one is at y = 0. Only sharps are used, and each one is written out.
+// Units: the five lines are 10 apart, the top one is at y = 0.
 
-const LETTERS = "CCDDEFFGGAAB";
-const STEP_OF = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
+import { isBarLine, keyOf, meterOf, signature, spell, splitAtBars } from "./score.js";
 
-/** Height of a note: B4 is the middle line, and each step is half a gap. */
-export function noteY(midi) {
-  const step = (Math.floor(midi / 12) - 1) * 7 + STEP_OF[LETTERS[midi % 12]];
-  return 20 - (step - (4 * 7 + 6)) * 5;
-}
+const MIDDLE = 4 * 7 + 6; // B4, on the middle line
+
+/** Height of a note: each step is half a gap. */
+export const noteY = (midi, fifths = 0) => 20 - (spell(midi, fifths).step - MIDDLE) * 5;
 
 // Written lengths. `head` is open or full, `flags` counts the hooks, `dot` adds half.
 const VALUES = [
@@ -49,14 +47,19 @@ function restSvg(x, beats) {
   return `${hook(13)}${beats === 0.25 ? hook(21) : ""}<path class="line" d="M${x + 5} 12L${x} ${beats === 0.25 ? 36 : 30}"/>`;
 }
 
-function noteSvg(x, midi, beats, sharp) {
-  const y = noteY(midi);
+const SIGNS = {
+  "#": (x, y) => `<path class="line" d="M${x - 2} ${y - 8}v18M${x + 2} ${y - 10}v18M${x - 5} ${y - 2}l10-3M${x - 5} ${y + 5}l10-3"/>`,
+  b: (x, y) => `<path class="line" d="M${x - 3} ${y - 13}V${y + 5}q8-4 7-8t-7 0"/>`,
+  n: (x, y) => `<path class="line" d="M${x - 3} ${y - 10}V${y + 4}l6-2M${x + 3} ${y + 10}V${y - 4}l-6 2"/>`,
+};
+
+function noteSvg(x, y, beats, sign) {
   const { open, stem, flags, dot, triplet } = valueOf(beats);
   const down = y <= 20;
   const parts = [];
   for (let line = 50; line <= y; line += 10) parts.push(`<path class="ledger" d="M${x - 11} ${line}h22"/>`);
   for (let line = -10; line >= y; line -= 10) parts.push(`<path class="ledger" d="M${x - 11} ${line}h22"/>`);
-  if (sharp) parts.push(`<path class="line" d="M${x - 17} ${y - 8}v18M${x - 13} ${y - 10}v18M${x - 20} ${y - 2}l10-3M${x - 20} ${y + 5}l10-3"/>`);
+  if (sign) parts.push(SIGNS[sign](x - 15, y));
   parts.push(`<ellipse class="${open ? "open" : ""}" cx="${x}" cy="${y}" rx="6.4" ry="4.4" transform="rotate(-20 ${x} ${y})"/>`);
   if (stem) {
     const sx = down ? x - 6 : x + 6;
@@ -72,35 +75,106 @@ function noteSvg(x, midi, beats, sharp) {
   return parts.join("");
 }
 
+const barLine = (x) => `<path class="bar" d="M${x} 0v40"/>`;
+
+/** The curve that joins the two halves of a note held over a bar line. */
+const tie = (from, to, y) => {
+  const side = y <= 20 ? -1 : 1; // away from the stem
+  return `<path class="line" d="M${from + 5} ${y + side * 8}Q${(from + to) / 2} ${y + side * 17} ${to - 5} ${y + side * 8}"/>`;
+};
+
 /**
- * Draw a melody. Returns the scrolling part as SVG, one <g data-note="i"> per note, the place of
- * each note, and the highest and lowest point used.
+ * Draw a level's melody. Returns the scrolling part as SVG, one <g data-note="i"> per note, the place of
+ * each note, and the highest and lowest point used. `bar` and `pickup` are optional: without them, no bar lines.
  */
-export function drawMelody(notes, isSharp) {
+export function drawMelody({ notes, bar, pickup }) {
+  const fifths = keyOf(notes);
+  const inKey = signature(fifths);
   const xs = [];
   const parts = [];
-  const ys = notes.map((note) => noteY(note.midi));
+  const ys = notes.map((note) => noteY(note.midi, fifths));
   let top = Math.min(-18, Math.min(...ys) - 42);
-  const labels = Math.max(62, Math.max(...ys) + 26);
+  const labels = Math.max(68, Math.max(...ys) + 26);
   let x = 0;
-  notes.forEach((note, i) => {
-    xs.push(x);
-    const next = notes[i + 1];
-    parts.push(`<g data-note="${i}">${noteSvg(x, note.midi, note.beats, isSharp(note.midi))}<text x="${x}" y="${labels}"></text></g>`);
-    x += spacing(note.beats);
-    if (!next) return;
-    for (const rest of restsIn(next.start - note.start - note.beats)) {
-      parts.push(restSvg(x, rest));
-      x += spacing(rest);
+  let signs = {}; // written since the last bar line, by height
+  const cross = (beat) => {
+    if (!isBarLine(beat, bar, pickup)) return;
+    parts.push(barLine(x - 16));
+    x += 12;
+    signs = {};
+  };
+  const rest = (start, beats) => {
+    for (const part of splitAtBars(start, beats, bar, pickup)) {
+      cross(start);
+      for (const length of restsIn(part)) {
+        parts.push(restSvg(x, length));
+        x += spacing(length);
+      }
+      start += part;
     }
-    if (isSharp(next.midi)) x += 10;
-    // A breath between phrases.
-    if (next.phrase !== note.phrase) parts.push(`<path class="line" d="M${x - 20} -12q5 4 0 10"/>`);
+  };
+
+  if (bar) rest(0, notes[0].start);
+  notes.forEach((note, i) => {
+    const before = notes[i - 1];
+    cross(note.start);
+    if (before && before.phrase !== note.phrase) {
+      // A breath between phrases. Without bars, a sign lasts until here.
+      parts.push(`<path class="line" d="M${x - 20} -12q5 4 0 10"/>`);
+      if (!bar) signs = {};
+    }
+
+    const { letter, sign, step } = spell(note.midi, fifths);
+    const usual = signs[step] ?? (inKey.includes(letter) ? (fifths > 0 ? "#" : "b") : "");
+    const written = sign === usual ? "" : sign || "n";
+    signs[step] = sign;
+    if (written && i) x += 10;
+    xs.push(x);
+
+    let svg = "";
+    let start = note.start;
+    let held = null;
+    for (const part of splitAtBars(note.start, note.beats, bar, pickup)) {
+      if (held !== null) {
+        svg += barLine(x - 16);
+        x += 12;
+        signs = {};
+        svg += tie(held, x, ys[i]);
+      }
+      svg += noteSvg(x, ys[i], part, held === null ? written : "");
+      held = x;
+      x += spacing(part);
+      start += part;
+    }
+    parts.push(`<g data-note="${i}">${svg}<text x="${xs[i]}" y="${labels}"></text></g>`);
+
+    const next = notes[i + 1];
+    if (next) rest(start, next.start - start);
   });
+  parts.push(`${barLine(x - 8)}<path class="bar thick" d="M${x - 3} 0v40"/>`);
+
   // Some air, so that a wide screen shows more notes ahead.
   const air = Math.max(0, 155 - (labels + 8 - top)) / 2;
   top -= air;
-  return { svg: parts.join(""), xs, end: x, top, bottom: labels + 8 + air };
+  return { svg: parts.join(""), xs, end: x, top, bottom: labels + 8 + air, fifths };
+}
+
+/* Where the signs of a key signature are written, in the usual order. */
+const SIGNATURE_Y = { "#": [0, 15, -5, 10, 25], b: [20, 5, 25, 10, 30] };
+
+/** What stays at the left of the stave: clef, key and time signature. `width` is the room it takes. */
+export function drawHeader(fifths, bar) {
+  const sign = fifths > 0 ? "#" : "b";
+  let svg = `<g transform="translate(24 0)">${CLEF}</g>`;
+  let width = 44;
+  signature(fifths).forEach((_, i) => (svg += SIGNS[sign](48 + i * 9, SIGNATURE_Y[sign][i])));
+  if (fifths) width += Math.abs(fifths) * 9 + 2;
+  if (bar) {
+    const [beats, unit] = meterOf(bar);
+    svg += `<text class="meter" x="${width + 8}" y="18">${beats}</text><text class="meter" x="${width + 8}" y="38">${unit}</text>`;
+    width += 18;
+  }
+  return { svg, width };
 }
 
 /** Where the music is at `beat`, sliding from one note to the next. */
@@ -113,5 +187,5 @@ export function xAt(notes, { xs, end }, beat) {
   return xs[i] + (to - xs[i]) * Math.min(1, (beat - notes[i].start) / (until - notes[i].start));
 }
 
-export const CLEF =
+const CLEF =
   '<path class="clef" d="M1 30C-6 28-4 18 4 19C14 20 15 36 3 39C-11 41-15 24-5 13C2 5 10-2 8-13C6-22 0-16 0-6C0 8 7 34 7 47C7 57-5 58-6 50"/><circle cx="-3.5" cy="49.5" r="3.2"/>';

@@ -16,13 +16,19 @@ function readRaw(storage) {
   }
 }
 
+/** The bars of a song, for the sheet music. Older songs have none, which is fine. */
+function readBar({ bar, pickup }) {
+  if (!Number.isInteger(bar * 2) || bar < 1 || bar > 12) return { bar: undefined, pickup: undefined };
+  return { bar, pickup: pickup > 0 && pickup < bar ? pickup : 0 };
+}
+
 /** Fill in what the game needs. Returns null for anything that is not a playable level. */
 export function hydrate(song) {
   try {
     if (!TEXTS.every((name) => typeof song[name] === "string") || !/^my-/.test(song.id)) return null;
     const { notes, beats } = parsePiece(song.piece);
     if (!notes.length || !(song.bpm > 0)) return null;
-    return { ...song, notes, beats, color: "#ff9f5a" };
+    return { ...song, ...readBar(song), notes, beats, color: "#ff9f5a" };
   } catch {
     return null;
   }
@@ -32,7 +38,7 @@ export const loadSongs = (storage) => readRaw(storage).map(hydrate).filter(Boole
 
 /** `asked` is what the player typed, needed to make the same song again. */
 export function saveSong(storage, level, asked = level.title) {
-  const song = { bpm: Number(level.bpm) };
+  const song = { bpm: Number(level.bpm), bar: level.bar, pickup: level.pickup };
   for (const name of TEXTS) song[name] = String((name === "asked" ? asked : level[name]) ?? "");
   if (!hydrate(song)) throw new Error("The song engine sent a level that can't be played.");
   storage.setItem(KEY, JSON.stringify([song, ...readRaw(storage).filter((s) => s.id !== song.id)]));
