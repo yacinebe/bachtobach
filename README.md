@@ -57,6 +57,12 @@ If Claude is not sure of the melody, the game says so, and if it can't find it, 
 New songs cost money. With the server, it keeps each one (`SONG_CACHE_FILE`) and limits new ones: `SONGS_PER_HOUR` for a
 visitor (10) and `SONGS_PER_DAY` in total (200). Behind a load balancer, set `TRUST_PROXY=1`.
 
+### How right are the melodies?
+
+`npm run measure -w @bachtobach/api` asks the engine for songs that are already in the game, and compares its melodies with
+ours, whatever the key. It says how many are right and keeps the misses in `apps/api/.cache/measure.json`. It asks for five
+songs, or as many as you say: `npm run measure -w @bachtobach/api -- 22`. Every song is a paid request to Claude.
+
 ## Add a built-in level
 
 Add an entry to a world in `apps/web/scripts/levels.js`:
