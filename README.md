@@ -9,6 +9,18 @@ GitHub Pages serves the `master` branch as it is, with no build step. The page a
 The 22 built-in levels need nothing else. To make a level from a song name, GitHub Pages has no server that could keep
 a secret, so the player adds their own Claude API key. It stays in their browser and goes straight to Claude.
 
+After the first visit it also runs with no connection, and can be installed on a phone or a computer. Only making a new
+song needs the internet.
+
+## What you can do
+
+- **Four modes**: Practice, Normal, Virtuoso, and Rhythm, where the notes fall at the speed of the music.
+- **Practise the hard bit**: after a run, the phrase you missed most comes back slowly, then faster.
+- **Falling notes or sheet music**, with C D E, Do Ré Mi or no names.
+- **Easy version** of any level with quick notes or black keys.
+- **Challenge a friend** with a link that holds your score, and the song if it is one of yours.
+- **Fix a note** in a song the engine made.
+
 ## Run it
 
 ```sh
@@ -65,12 +77,16 @@ size and the picture are worked out from the melody. The tests check that the le
 | File in `apps/web/scripts` | What it does |
 |---|---|
 | `levels.js` | The level catalogue |
-| `engine.js` | Rules: notes, scoring, modes, stars, clock |
+| `engine.js`, `rhythm.js` | Rules: notes, scoring, modes, stars, clock, timing |
+| `easy.js`, `stave.js` | The easy version and the sheet music of a melody |
+| `edit.js`, `editor.js` | Changing a melody, and the page for it |
+| `challenge.js` | Links with a score to beat |
 | `progress.js` | Saved stars and unlocking |
 | `level-maker.js` | What Claude is asked, and the checks on its answer |
 | `songs.js` | "My songs", and the call to the song engine |
 | `game.js`, `audio.js` | The game screen and the sound |
 | `map.js` | The level map |
+| `offline.js`, `../sw.js` | Install and offline play. A new file must be added to the list in `sw.js`: a test checks it |
 
 The server is `apps/api/src/song-engine.mjs`.
 
