@@ -27,6 +27,7 @@ export const SETTINGS = {
     values: {
       full: { text: "All notes", hint: "" },
       easy: { text: "Easy version", hint: "Fewer notes and black keys where possible, for up to two stars." },
+      both: { text: "Both hands", hint: "The left hand adds a low note at the start of each bar, where the song has bars." },
     },
   },
   names: {

@@ -58,6 +58,7 @@ export function createRun(level, mode) {
     level,
     mode,
     index: 0, // the note expected next
+    held: [], // notes already played of the chord at `index`
     furthest: 0, // notes already paid for, so replaying a phrase earns nothing
     score: 0,
     combo: 0,
@@ -74,22 +75,36 @@ const MISS_POINTS = 5;
 
 export const multiplier = (combo) => Math.min(4, 1 + Math.floor(combo / 5));
 
-/** Play one key. Changes the run and says what happened. */
+/** The notes to play together at `index`: one, or two with both hands. */
+export function chordAt(notes, index) {
+  const chord = [];
+  for (let i = index; i < notes.length && notes[i].start === notes[index].start; i++) chord.push(i);
+  return chord;
+}
+
+/** Play one key. Changes the run and says what happened. Notes of a chord may come in any order. */
 export function press(run, pitch) {
   if (run.status !== "playing") return { type: "ignored" };
 
   const { notes } = run.level;
-  const expected = notes[run.index];
+  const chord = chordAt(notes, run.index);
+  const waiting = chord.filter((i) => !run.held.includes(i));
   const played = toMidi(pitch);
+  const hit = waiting.find((i) => notes[i].midi === played);
 
-  if (played === expected.midi) {
+  if (hit !== undefined) {
     run.combo++;
     run.bestCombo = Math.max(run.bestCombo, run.combo);
-    if (run.index === run.furthest) {
-      run.score += NOTE_POINTS * multiplier(run.combo);
-      run.furthest++;
+    if (waiting.length > 1) {
+      run.held.push(hit);
+      return { type: "hit" };
     }
-    run.index++;
+    if (run.index === run.furthest) {
+      run.score += NOTE_POINTS * chord.length * multiplier(run.combo);
+      run.furthest += chord.length;
+    }
+    run.index += chord.length;
+    run.held = [];
     if (run.index === notes.length) {
       run.status = "finished";
       if (run.mistakes === 0) run.score *= 2;
@@ -97,8 +112,12 @@ export function press(run, pitch) {
     }
     return { type: "hit" };
   }
+  if (run.held.some((i) => notes[i].midi === played)) return { type: "hit" }; // the same key again
 
+  const distance = (i) => Math.abs(notes[i].midi - played);
+  const expected = notes[waiting.reduce((a, b) => (distance(b) < distance(a) ? b : a))];
   run.combo = 0;
+  run.held = [];
   countMistake(run, expected.phrase);
   run.score = Math.max(0, run.score - MISS_POINTS);
   const from = run.index;

@@ -15,10 +15,10 @@ const fromBase64Url = (code) =>
   new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(atob(code.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0)));
 
 /** The part of the link after the page address. */
-export function challengeHash({ level, score, mode, easy }) {
+export function challengeHash({ level, score, mode, easy, hands }) {
   const own = level.id.startsWith("my-");
   const song = own ? { title: level.title, composer: level.composer, bpm: level.bpm, bar: level.bar, pickup: level.pickup, piece: level.piece } : undefined;
-  return `#challenge=${toBase64Url(JSON.stringify({ level: own ? undefined : level.id, song, score, mode, easy: easy || undefined }))}`;
+  return `#challenge=${toBase64Url(JSON.stringify({ level: own ? undefined : level.id, song, score, mode, easy: easy || undefined, hands: hands || undefined }))}`;
 }
 
 const line = (value) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, 80) : "");
@@ -37,10 +37,10 @@ export function readChallenge(hash) {
   const code = /^#challenge=([\w-]+)$/.exec(hash)?.[1];
   if (!code || code.length > MAX_LENGTH) return null;
   try {
-    const { level: id, song, score, mode, easy } = JSON.parse(fromBase64Url(code));
+    const { level: id, song, score, mode, easy, hands } = JSON.parse(fromBase64Url(code));
     const level = song ? readSong(song) : levels.find((l) => l.id === id);
     if (!level || !Object.hasOwn(MODES, mode) || !Number.isInteger(score) || score < 0 || score > 1e6) return null;
-    return { level, score, mode, easy: easy === true };
+    return { level, score, mode, easy: easy === true, hands: hands === true };
   } catch {
     return null;
   }
