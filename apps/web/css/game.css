@@ -114,6 +114,34 @@ h1 {
   background: #17181f;
 }
 
+/* The level's picture behind the notes: whole in the middle, and blurred to fill the sides. */
+#backdrop,
+#backdrop .photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#backdrop .photo {
+  object-fit: contain;
+  opacity: 0.55;
+}
+
+#backdrop .photo:first-child {
+  object-fit: cover;
+  opacity: 0.3;
+  filter: blur(18px);
+}
+
+#result_art .photo {
+  display: block;
+  width: 100%;
+  height: min(300px, 34vh);
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+
 #strip {
   position: absolute;
   inset: 0;

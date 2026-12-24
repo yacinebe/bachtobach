@@ -69,9 +69,22 @@ a.card:hover,
 }
 
 .card .roll {
-  height: 96px;
+  height: 150px;
   padding: 14px;
   background: var(--panel-2);
+}
+
+.card .photo {
+  display: block;
+  width: 100%;
+  height: 150px;
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+
+.card.locked .photo {
+  filter: grayscale(1);
+  opacity: 0.45;
 }
 
 .card div {

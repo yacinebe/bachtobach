@@ -1,7 +1,7 @@
 import { levels, worlds } from "./levels.js";
 import { isOpen, loadProgress, starsOf, totalStars, updateUnlockAll } from "./progress.js";
 import { deleteSong, KeyNeeded, loadSongs, makeSong, readKey, saveKey, saveSong } from "./songs.js";
-import { escapeHtml, rollSvg, starsHtml } from "./view.js";
+import { artHtml, escapeHtml, starsHtml } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -17,7 +17,7 @@ function render() {
     const tag = open ? `a href="./game.html?level=${encodeURIComponent(level.id)}"` : "span";
     const crown = progress[level.id]?.virtuoso ? "Virtuoso" : "";
     return `<${tag} class="card ${open ? "" : "locked"} ${level === next ? "next" : ""}">
-      ${rollSvg(level)}
+      ${artHtml(level)}
       <div>
         <h3>${level.number ? `${level.number}. ` : ""}${escapeHtml(level.title)}</h3>
         <p>${escapeHtml(level.composer)}</p>

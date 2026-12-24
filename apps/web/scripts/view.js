@@ -21,6 +21,9 @@ export function rollSvg(level) {
   return `<svg class="roll" viewBox="0 0 200 84" preserveAspectRatio="none" aria-hidden="true">${bars}</svg>`;
 }
 
+/** The picture of a level, or its melody when it has none. */
+export const artHtml = (level) => (level.picture ? `<img class="photo" src="${level.picture}" alt="">` : rollSvg(level));
+
 export function starsHtml(count) {
   return `<span class="stars" role="img" aria-label="${count} of 3 stars">${"★".repeat(count)}<span class="off">${"★".repeat(3 - count)}</span></span>`;
 }
