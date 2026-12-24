@@ -33,10 +33,16 @@ export const starsOf = (progress, levelId) => progress[levelId]?.stars ?? 0;
 export const totalStars = (progress, levels) =>
   levels.reduce((sum, level) => sum + starsOf(progress, level.id), 0);
 
-/**
- * For trying out levels while building them: levels.html?unlock=all opens
- * everything in this browser, and ?unlock=off goes back to normal.
- */
+/** Open every level in this browser, or go back to earning them. Stars are not touched. */
+export function setUnlockAll(storage, on) {
+  try {
+    storage.setItem("bachtobach.unlock", on ? "all" : "off");
+  } catch {
+    // Not saved: the levels stay as they were.
+  }
+}
+
+/** Are all levels open? The address can also say so: levels.html?unlock=all, or ?unlock=off. */
 export function updateUnlockAll(storage, search) {
   const value = new URLSearchParams(search).get("unlock");
   try {

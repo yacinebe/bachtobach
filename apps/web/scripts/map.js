@@ -1,5 +1,5 @@
 import { levels, worlds } from "./levels.js";
-import { isOpen, loadProgress, starsOf, totalStars, updateUnlockAll } from "./progress.js";
+import { isOpen, loadProgress, setUnlockAll, starsOf, totalStars, updateUnlockAll } from "./progress.js";
 import { readSetting, saveSetting, SETTINGS } from "./settings.js";
 import { deleteSong, KeyNeeded, loadSongs, makeSong, readKey, saveKey, saveSong } from "./songs.js";
 import { artHtml, escapeHtml, starsHtml } from "./view.js";
@@ -30,6 +30,9 @@ function render() {
   const next = levels.find((l) => isOpen(progress, worlds, l.id) && !starsOf(progress, l.id));
 
   $("total").innerHTML = `<span class="stars">★</span> ${total} of ${levels.length * 3}`;
+
+  $("unlock").textContent = all ? "Lock levels again" : "Unlock all levels";
+  $("unlock").dataset.on = all;
 
   const card = (level, open) => {
     const tag = open ? `a href="./game.html?level=${encodeURIComponent(level.id)}"` : "span";
@@ -68,6 +71,13 @@ function render() {
     })
     .join("");
 }
+
+$("unlock").addEventListener("click", () => {
+  setUnlockAll(window.localStorage, $("unlock").dataset.on !== "true");
+  // From now on the button decides, not the address.
+  history.replaceState(null, "", location.pathname + location.hash);
+  render();
+});
 
 /* ------------------------------------------------------- Song name to level */
 
