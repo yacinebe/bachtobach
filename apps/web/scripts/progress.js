@@ -28,6 +28,15 @@ export function recordResult(storage, levelId, { stars, score, mode }) {
   return { progress, newBest: before.stars > 0 && score > before.score };
 }
 
+/** Add the results of another device: the best of both. Only levels in `known` count, and strange values are left out. */
+export function mergeProgress(storage, other, known) {
+  for (const [id, result] of Object.entries(other && typeof other === "object" ? other : {})) {
+    const { stars, score, virtuoso } = result ?? {};
+    if (!known.has(id) || ![1, 2, 3].includes(stars) || !Number.isInteger(score) || score < 0) continue;
+    recordResult(storage, id, { stars, score, mode: virtuoso === true ? "virtuoso" : "" });
+  }
+}
+
 export const starsOf = (progress, levelId) => progress[levelId]?.stars ?? 0;
 
 export const totalStars = (progress, levels) =>
