@@ -17,7 +17,8 @@
 | **Auth** | JWT + Refresh Tokens · Apple Sign-In · Google Sign-In |
 | **Monorepo tooling** | Turborepo |
 | **Shared types** | TypeScript |
-| **Sheet music parsing** | MusicXML · MIDI · Audiveris (OMR) · Claude Vision API |
+| **Song engine** | Claude API with web search: song name to level |
+| **Sheet music parsing** | MusicXML · Audiveris (OMR) · Claude Vision API |
 | **Job queue** | AWS SQS |
 
 ---
@@ -248,7 +249,7 @@ gantt
     App Store + Play Store submit    :p2f, after p2e, 3d
 
     section Phase 3 · Sheet Music Parser
-    MusicXML + MIDI parsers          :p3a, after p2f, 4d
+    MusicXML parser                  :p3a, after p2f, 4d
     Level generator + difficulty     :p3b, after p3a, 3d
     Upload UI (web + mobile)         :p3c, after p3b, 3d
     Async job queue (SQS)            :p3d, after p3c, 2d
@@ -263,7 +264,6 @@ gantt
 graph TB
     subgraph Input["Upload (iOS · Android · Web)"]
         F1[".musicxml / .xml"]
-        F2[".mid / .midi"]
         F3[".pdf"]
         F4[".jpg / .png"]
     end
@@ -285,7 +285,7 @@ graph TB
         SAVE[Save to DB]
     end
 
-    F1 & F2 --> SQS
+    F1 --> SQS
     F3 --> AUD --> SQS
     F4 --> VIS --> SQS
     SQS --> W --> PARSE --> NORM --> DIFF --> SAVE

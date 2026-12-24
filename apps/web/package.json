@@ -2,10 +2,12 @@
   "name": "@bachtobach/web",
   "version": "0.0.1",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "lint": "eslint src"
+    "lint": "eslint src",
+    "test": "node --test"
   },
   "dependencies": {
     "@bachtobach/api-client": "*",

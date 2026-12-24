@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Levels - Bach to Bach</title>
+  <link rel="stylesheet" href="./css/base.css">
+  <link rel="stylesheet" href="./css/levels.css">
+  <script type="module" src="./scripts/map.js"></script>
+</head>
+
+<body>
+  <header>
+    <div>
+      <a href="./index.html">Bach to Bach</a>
+      <h1>Choose a level</h1>
+    </div>
+    <p id="total"></p>
+  </header>
+  <main>
+    <form id="maker">
+      <label for="song">Play any song</label>
+      <div>
+        <input id="song" name="song" type="search" required maxlength="100" autocomplete="off" placeholder="Type a song name">
+        <button class="primary">Make the level</button>
+      </div>
+      <p id="maker_status" role="status">Add the artist if several songs share the name.</p>
+    </form>
+    <section class="world" id="mine" hidden>
+      <h2>My songs</h2>
+      <p>Made from a song name, and kept in this browser.</p>
+      <ul class="grid"></ul>
+    </section>
+    <div id="worlds"></div>
+  </main>
+</body>
+
+</html>

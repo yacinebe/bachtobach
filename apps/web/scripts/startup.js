@@ -1,18 +1,19 @@
-document.addEventListener("DOMContentLoaded", function () {
+const content = document.getElementById("content_section");
 
+document.getElementById("how_to_play").addEventListener("click", () => {
+  content.textContent =
+    "Listen to the melody first, and slow it down if you like. Then play it back: notes come down onto the keys, and " +
+    "each one waits for you. Use your mouse, your finger or your computer keyboard. Finish a level to open the next " +
+    "one, and play it with no mistakes for three stars.";
+});
 
-  document.getElementById("how_to_play").addEventListener("click", () => {
-
-
-    document.getElementById("content_section").innerHTML = "Listen to the melody first and feel free to pause or reduce the tempo. Then try to reproduce the melody on the keyboard. You pass to the next level with the melody is complete within the allowed timeframe."
-
-  });
-
-  document.getElementById("about").addEventListener("click", () => {
-
-
-    document.getElementById("content_section").innerHTML = 'This game is developed by Yacine Berrada as part of the IronHach curriculum. Feel free to share. You can follow me on github <a href="http://www.github.com/yacinebe"> here <a>'
-
-  });
-
+document.getElementById("about").addEventListener("click", () => {
+  const link = document.createElement("a");
+  link.href = "https://github.com/yacinebe";
+  link.textContent = "GitHub";
+  content.replaceChildren(
+    "This game was started by Yacine Berrada as part of the Ironhack curriculum. Feel free to share it. You can follow me on ",
+    link,
+    "."
+  );
 });
