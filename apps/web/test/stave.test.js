@@ -80,7 +80,7 @@ test("the bars of every level add up", () => {
 });
 
 test("a sign lasts until the bar line, and a natural takes it back", () => {
-  const signs = (piece) => drawMelody({ ...parsePiece(piece), bar: 4 }).svg.match(/v18M|l6-2/g)?.length ?? 0;
+  const signs = (piece) => drawMelody({ ...parsePiece(piece), bar: 4 }).svg.match(/l10-3M|l6-2/g)?.length ?? 0;
   assert.equal(signs("C4 F4 F#4 F#4 F4 F4 C4 C4"), 1);
   assert.equal(signs("F4 F#4 F4 F4 C4 C4 C4 C4"), 2);
 });
