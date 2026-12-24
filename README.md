@@ -13,7 +13,8 @@ a secret, so the player adds their own Claude API key. It stays in their browser
 
 ```sh
 npm install
-npm test
+npm test                              # rules, levels and song engine
+npm run e2e -w @bachtobach/web        # the game in a real browser
 cd apps/web && python3 -m http.server 8000   # same as GitHub Pages
 ```
 

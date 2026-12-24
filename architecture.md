@@ -9,7 +9,7 @@
 | **Frontend (Web)** | React, Vanilla JS (current) |
 | **Frontend (Mobile)** | React Native (iOS + Android) |
 | **Audio engine** | Tone.js |
-| **Audio samples** | 88-key piano samples (MP3 / OGG) |
+| **Audio samples** | 88-key piano samples (MP3) |
 | **Backend API** | Node.js · Fastify |
 | **Database** | PostgreSQL |
 | **Cache / Sessions** | Redis |
