@@ -12,12 +12,12 @@ function scale(fifths) {
   return new Set([...WHITE.filter((pc) => !lost.includes(pc)), ...altered]);
 }
 
-/** The key signature that needs the fewest signs in front of notes: from -5 (five flats) to 5 (five sharps). */
+/** The key signature that needs the fewest signs in front of notes, with a preference for simple keys: from -5 (five flats) to 5 (five sharps). */
 export function keyOf(notes) {
   let best = { fifths: 0, cost: Infinity };
   for (const fifths of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5]) {
     const inKey = scale(fifths);
-    const cost = notes.filter((note) => !inKey.has(note.midi % 12)).length;
+    const cost = notes.filter((note) => !inKey.has(note.midi % 12)).length + Math.abs(fifths) / 2;
     if (cost < best.cost) best = { fifths, cost };
   }
   return best.fifths;
