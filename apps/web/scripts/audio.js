@@ -34,6 +34,22 @@ export function noteOff(pitch) {
   sampler?.triggerRelease(pitch);
 }
 
+/** One tick of the metronome. */
+export function click() {
+  if (!window.Tone) return;
+  wake();
+  const now = Tone.context.currentTime;
+  const oscillator = Tone.context.createOscillator();
+  const gain = Tone.context.createGain();
+  oscillator.frequency.value = 1100;
+  gain.gain.setValueAtTime(0.12, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+  oscillator.connect(gain);
+  gain.connect(Tone.context.destination);
+  oscillator.start(now);
+  oscillator.stop(now + 0.06);
+}
+
 export function setTempo(bpm) {
   if (window.Tone) Tone.Transport.bpm.value = bpm;
 }

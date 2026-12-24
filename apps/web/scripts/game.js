@@ -1,8 +1,9 @@
-import { loadPiano, noteOff, noteOn, setTempo, startPlayback, stopPlayback } from "./audio.js";
+import { click, loadPiano, noteOff, noteOn, setTempo, startPlayback, stopPlayback } from "./audio.js";
 import { createRun, isBlack, keyRange, MODES, multiplier, press, starsFor, tick, toPitch, twoStarMistakes } from "./engine.js";
 import { levels, worlds } from "./levels.js";
 import { loadSongs } from "./songs.js";
 import { isOpen, loadProgress, recordResult, starsOf, updateUnlockAll } from "./progress.js";
+import { accuracy, COUNT_IN, createRhythmRun, pass, rhythmStars, strike } from "./rhythm.js";
 import { rollSvg, starsHtml } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
@@ -29,12 +30,18 @@ const isLocked = !mySong && !unlockAll && !isOpen(progress, worlds, level.id);
 let mode = readSetting("mode", MODES, "normal");
 let names = readSetting("names", NAMES, "letters");
 let bpm = level.bpm;
-let run = createRun(level, mode);
+let run = newRun();
 let clock = null; // interval id, running from the first note to the end
 let listening = false;
+let beat = 0; // Rhythm mode: where the music is
+let frame = null; // Rhythm mode: animation frame id while the music runs
 
 const keys = new Map(); // midi -> { element, left, width } with positions in %
 const shortcuts = new Map(); // KeyboardEvent.code -> midi
+
+function newRun() {
+  return mode === "rhythm" ? createRhythmRun(level) : createRun(level, mode);
+}
 
 function readSetting(name, allowed, fallback) {
   try {
@@ -161,6 +168,7 @@ function showPosition(index) {
   const note = level.notes[Math.min(index, level.notes.length - 1)];
   $("strip").style.transform = `translateY(${note.start * pxPerBeat}px)`;
   blocks.forEach((block, i) => {
+    block.classList.remove("missed");
     block.classList.toggle("done", i < index);
     block.classList.toggle("current", i === index);
   });
@@ -171,13 +179,13 @@ function showPosition(index) {
 function render(text = "", tone = "") {
   $("score").textContent = `${run.score} pts`;
   $("combo").textContent = `Combo ${run.combo}${multiplier(run.combo) > 1 ? ` (x${multiplier(run.combo)})` : ""}`;
-  $("chrono").textContent = run.timeLeft === null ? "No clock" : `${run.timeLeft} s`;
+  $("chrono").textContent = run.timeLeft === null ? (mode === "rhythm" ? "In time" : "No clock") : `${run.timeLeft} s`;
   $("message").textContent = text;
   $("message").className = tone;
   $("progress").firstElementChild.style.width = `${(run.index / level.notes.length) * 100}%`;
   $("tempo").textContent = `${bpm} bpm`;
 
-  if (!listening) showPosition(run.index);
+  if (!listening && mode !== "rhythm") showPosition(run.index);
   const hinted = mode !== "virtuoso" && !listening && run.status === "playing" ? level.notes[run.index].midi : null;
   for (const [midi, { element }] of keys) element.classList.toggle("hint", midi === hinted);
 }
@@ -194,8 +202,9 @@ function renderNames() {
 /* -------------------------------------------------------------------- Play */
 
 function play(midi) {
-  if (listening) stopListening();
   noteOn(toPitch(midi));
+  if (mode === "rhythm") return playInTime(midi);
+  if (listening) stopListening();
   if (run.status !== "playing") return;
   startClock();
 
@@ -212,9 +221,65 @@ function play(midi) {
   render(praise, "good");
   if (event.type === "finished") {
     stopClock();
-    setTimeout(showResult, 900); // let the last note ring
+    showResultSoon();
   }
 }
+
+/* ------------------------------------------------------------- Rhythm mode */
+
+function playInTime(midi) {
+  if (listening) return restart(); // a key stops the demo, then the count-in starts
+  if (frame === null || beat < -0.5) return; // free playing before the music starts
+  const event = strike(run, toPitch(midi), beat, bpm);
+  if (event.type === "ignored") return;
+  if (event.type === "stray") {
+    flash(midi, "wrong");
+    return render("Not now!", "bad");
+  }
+  flash(midi, "right");
+  blocks[event.index].classList.add("done");
+  render(event.type === "perfect" ? "Perfect!" : event.late ? "Good, a bit late" : "Good, a bit early", "good");
+}
+
+function startMusic() {
+  beat = -COUNT_IN - 0.5;
+  let last = null;
+  let ticked = Math.floor(beat);
+  blocks.forEach((block) => block.classList.remove("done", "missed", "current"));
+  $("game").classList.add("moving");
+
+  const step = (now) => {
+    frame = requestAnimationFrame(step);
+    // After a hidden tab or a long freeze, go on from where the music was.
+    const elapsed = last === null || now - last > 500 ? 0 : (now - last) / 1000;
+    last = now;
+    beat += (elapsed * bpm) / 60;
+    $("strip").style.transform = `translateY(${beat * pxPerBeat}px)`;
+
+    if (Math.floor(beat) > ticked) {
+      ticked = Math.floor(beat);
+      click();
+      if (ticked < 0) render(String(-ticked));
+      else if (ticked === 0) render("Play!");
+    }
+
+    const lost = pass(run, beat, bpm);
+    for (const index of lost) blocks[index].classList.add("missed");
+    if (lost.length) render("Missed", "bad");
+    if (run.status === "finished") {
+      stopMusic();
+      showResultSoon();
+    }
+  };
+  frame = requestAnimationFrame(step);
+}
+
+function stopMusic() {
+  cancelAnimationFrame(frame);
+  frame = null;
+}
+
+/* ------------------------------------------------------- Clock and controls */
 
 function startClock() {
   if (clock !== null || run.timeLeft === null) return;
@@ -237,8 +302,18 @@ function stopClock() {
 function restart() {
   stopListening();
   stopClock();
-  run = createRun(level, mode);
+  stopMusic();
+  run = newRun();
   renderNames();
+  $("game").classList.remove("moving");
+  render(mode === "rhythm" ? "Get ready" : "Your turn!");
+  if (mode === "rhythm") startMusic();
+}
+
+/** Back to the player after the demo. */
+function yourTurn() {
+  if (mode === "rhythm") return restart();
+  stopListening();
   render("Your turn!");
 }
 
@@ -249,11 +324,7 @@ function changeTempo(step) {
 }
 
 function toggleListening() {
-  if (listening) {
-    stopListening();
-    render("Your turn!");
-    return;
-  }
+  if (listening) return yourTurn();
   listening = startPlayback(
     level,
     (index) => {
@@ -261,12 +332,11 @@ function toggleListening() {
       showPosition(index);
       flash(level.notes[index].midi, "right");
     },
-    () => {
-      stopListening();
-      render("Your turn!");
-    }
+    yourTurn
   );
   if (!listening) return render("The piano is still loading.");
+  stopMusic();
+  $("game").classList.remove("moving");
   $("piece_button").textContent = "Stop";
   render("Listen...");
   showPosition(0);
@@ -291,26 +361,36 @@ function showIntro() {
   $("intro").showModal();
 }
 
+/** Let the last note ring, unless the player has already started again. */
+function showResultSoon() {
+  const ended = run;
+  setTimeout(() => run === ended && showResult(), 900);
+}
+
 function showResult() {
-  const won = run.status === "finished";
-  const stars = starsFor(run);
+  const inTime = mode === "rhythm";
+  const stars = inTime ? rhythmStars(run) : starsFor(run);
+  const won = stars > 0;
   const saved = won ? recordResult(window.localStorage, level.id, { stars, score: run.score, mode }) : null;
   const next = mySong ? undefined : levels[level.number]; // numbers start at 1, so this is the one after
   const nextOpen = next && (unlockAll || isOpen(loadProgress(window.localStorage), worlds, next.id));
 
   let text = won ? level.success : `You reached note ${run.furthest} of ${level.notes.length}. Practice mode has no clock.`;
-  if (won && stars === 3) text += " And not one mistake!";
+  if (inTime) text = rhythmAdvice(stars);
+  else if (won && stars === 3) text += " And not one mistake!";
   else if (won && mode === "practice") text += " Play it in Normal mode to earn more stars.";
   else if (won && stars === 1) text += ` Make at most ${twoStarMistakes(level)} mistake${twoStarMistakes(level) > 1 ? "s" : ""} for two stars.`;
   else if (won) text += " Make no mistakes for three stars.";
 
   $("result_stars").innerHTML = starsHtml(stars);
-  $("result_title").textContent = !won ? "Time's up" : stars === 3 ? "Perfect!" : "Level passed";
+  $("result_title").textContent = !won ? (inTime ? "Not yet" : "Time's up") : stars === 3 ? (inTime ? "Right on the beat!" : "Perfect!") : "Level passed";
   $("result_text").textContent = text;
   $("result_numbers").innerHTML = [
     [saved?.newBest ? "New best score" : "Score", run.score],
     ["Best combo", run.bestCombo],
-    ["Mistakes", run.mistakes],
+    ...(inTime
+      ? [["Perfect", run.perfect], ["Good", run.good], ["Missed", run.missed], ["Wrong keys", run.strays]]
+      : [["Mistakes", run.mistakes]]),
   ].map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("");
 
   const again = '<button id="again">Play again</button>';
@@ -319,6 +399,14 @@ function showResult() {
     : again + '<a class="button" href="./levels.html">Levels</a>';
   $("again").addEventListener("click", () => $("result").close());
   $("result").showModal();
+}
+
+function rhythmAdvice(stars) {
+  const percent = `${Math.round(accuracy(run) * 100)}% in time.`;
+  if (stars === 3) return `${percent} ${level.success}`;
+  if (stars === 0) return `${percent} You need 40% to pass. Slow the music down with the − button.`;
+  if (stars === 2 && run.slowed) return `${percent} Play it at ${level.bpm} bpm or faster for three stars.`;
+  return `${percent} You need ${stars === 2 ? 85 : 65}% for ${stars === 2 ? "three" : "two"} stars.`;
 }
 
 /* ------------------------------------------------------------------- Input */

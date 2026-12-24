@@ -42,12 +42,13 @@ export const MODES = {
   practice: { name: "Practice", rule: "No clock, and a wrong note costs nothing. Earns one star." },
   normal: { name: "Normal", rule: "A wrong note sends you back to the start of the phrase." },
   virtuoso: { name: "Virtuoso", rule: "No hints, a short clock, and a wrong note restarts the piece." },
+  rhythm: { name: "Rhythm", rule: "The notes fall at the speed of the music. Play each one as it lands." },
 };
 
 /** Seconds allowed for a level, or null when the mode has no clock. */
 export function timeLimit(level, mode) {
   const seconds = (level.beats * 60) / level.bpm;
-  if (mode === "practice") return null;
+  if (mode === "practice" || mode === "rhythm") return null;
   if (mode === "virtuoso") return Math.round(Math.max(30, seconds * 2.5));
   return Math.round(Math.max(60, seconds * 5));
 }
