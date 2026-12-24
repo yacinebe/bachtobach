@@ -2,33 +2,42 @@
 
 Learn the piano by playing tunes you already know. 22 levels in 5 worlds, in the browser.
 
+## Play it
+
+GitHub Pages serves the `master` branch as it is, with no build step. The page at the root sends visitors to `apps/web`.
+
+The 22 built-in levels need nothing else. To make a level from a song name, GitHub Pages has no server that could keep
+a secret, so the player adds their own Claude API key. It stays in their browser and goes straight to Claude.
+
 ## Run it
 
 ```sh
 npm install
+npm test
+cd apps/web && python3 -m http.server 8000   # same as GitHub Pages
+```
+
+There is also a small server, for when the song engine should work without players having a key:
+
+```sh
 ant auth login                      # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 npm start -w @bachtobach/api        # then open http://localhost:3001
 ```
 
-The key is only needed to make levels from a song name. Without the server, the 22 built-in levels still work from
-any static host: `cd apps/web && python3 -m http.server 8000`.
-
-Tests: `npm test`.
-
-Open `levels.html?unlock=all` to try every level without earning stars, and `?unlock=off` to go back.
+The libraries in `apps/web/vendor` are built from npm with `npm run vendor`.
 
 ## Any song, from its name
 
 Type a name on the level page and the song engine makes a level:
 
 1. A song that is already in the game opens straight away.
-2. Otherwise the server asks Claude, which searches the web for the notes and writes the melody bar by bar.
+2. Otherwise Claude is asked. It searches the web for the notes and writes the melody bar by bar.
 3. Code checks the answer: every bar must add up, and the range must fit the keyboard. Mistakes go back to Claude to fix.
 4. The melody is moved to the keys with the fewest black notes, cut into phrases and saved in "My songs".
 
 If Claude is not sure of the melody, the game says so, and if it can't find it, no level is made.
 
-New songs cost money, so the server keeps each one (`SONG_CACHE_FILE`) and limits new ones: `SONGS_PER_HOUR` for a
+New songs cost money. With the server, it keeps each one (`SONG_CACHE_FILE`) and limits new ones: `SONGS_PER_HOUR` for a
 visitor (10) and `SONGS_PER_DAY` in total (200). Behind a load balancer, set `TRUST_PROXY=1`.
 
 ## Add a built-in level

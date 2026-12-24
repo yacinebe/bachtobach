@@ -23,16 +23,33 @@
       <label for="song">Play any song</label>
       <div>
         <input id="song" name="song" type="search" required maxlength="100" autocomplete="off" placeholder="Type a song name">
-        <button class="primary">Make the level</button>
+        <button class="primary" disabled>Make the level</button>
       </div>
       <p id="maker_status" role="status">Add the artist if several songs share the name.</p>
     </form>
+    <dialog id="key_dialog">
+      <form method="dialog">
+        <h2>Your Claude API key</h2>
+        <p id="key_reason"></p>
+        <p>This site has no server, so your browser asks Claude directly. Each new song is charged to your
+          own account. Create a key in the <a href="https://platform.claude.com/" target="_blank" rel="noopener">Claude Console</a>,
+          with a low spending limit.</p>
+        <label for="key">API key</label>
+        <input id="key" type="password" autofocus autocomplete="off" spellcheck="false" placeholder="sk-ant-...">
+        <label class="check"><input id="key_remember" type="checkbox"> Remember it in this browser. Otherwise it is forgotten when you close the tab.</label>
+        <div class="actions">
+          <button class="primary" value="save">Save and continue</button>
+          <button value="cancel" formnovalidate>Cancel</button>
+        </div>
+      </form>
+    </dialog>
     <section class="world" id="mine" hidden>
       <h2>My songs</h2>
       <p>Made from a song name, and kept in this browser.</p>
       <ul class="grid"></ul>
     </section>
     <div id="worlds"></div>
+    <p id="key_info" hidden>New songs use your Claude API key. <button id="key_forget">Forget the key</button></p>
   </main>
 </body>
 

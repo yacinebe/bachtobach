@@ -7,52 +7,9 @@ import { fileURLToPath } from "node:url";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaTool } from "@anthropic-ai/sdk/helpers/beta/json-schema";
 import { parsePiece } from "../../web/scripts/engine.js";
-import { ANSWER_SCHEMA, BadMelody, buildLevel, INSTRUCTIONS, MAX_TITLE, question, slug, SongNotFound } from "../../web/scripts/level-maker.js";
+import { askClaude, BadMelody, MAX_TITLE, slug, SongNotFound } from "../../web/scripts/level-maker.js";
 
 const CACHE_FILE = process.env.SONG_CACHE_FILE ?? fileURLToPath(new URL("../.cache/songs.json", import.meta.url));
-
-/** Ask Claude. A melody that fails the checks goes back with the reasons, up to a few times. */
-export async function askClaude(client, title, previous) {
-  let level = null;
-  let notFound = null;
-
-  const saveLevel = betaTool({
-    name: "save_level",
-    description: "Save the finished level. If the melody breaks a rule, the error says what to fix: correct it and call this again.",
-    inputSchema: ANSWER_SCHEMA,
-    run: (answer) => {
-      try {
-        level = buildLevel(answer);
-        return "Saved. You are done.";
-      } catch (error) {
-        if (!(error instanceof SongNotFound)) throw error;
-        notFound = error;
-        return "Noted. You are done.";
-      }
-    },
-  });
-
-  const runner = client.beta.messages.toolRunner({
-    model: process.env.SONG_MODEL ?? "claude-opus-5-6",
-    max_tokens: 16000,
-    max_iterations: 8,
-    output_config: { effort: "medium" },
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    system: `${INSTRUCTIONS}\n\nGive the answer by calling the save_level tool.`,
-    tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 4 }, saveLevel],
-    messages: [{ role: "user", content: question(title, previous) }],
-  });
-  for await (const message of runner) {
-    if (message.stop_reason === "refusal") throw new SongNotFound("This song can't be made into a level.");
-    // Run the check now, so a good level ends the loop without one more request.
-    if (message.stop_reason === "tool_use") await runner.generateToolResponse();
-    if (level || notFound) break;
-  }
-
-  if (level) return level;
-  throw notFound ?? new BadMelody("No playable melody after several tries.");
-}
 
 async function readCache() {
   try {
@@ -118,7 +75,7 @@ export function createSongEngine({ ask, cache = new Map(), save = async () => {}
 export async function songRoutes(app) {
   let client = null;
   const makeSong = createSongEngine({
-    ask: (title, previous) => askClaude((client ??= new Anthropic()), title, previous),
+    ask: (title, previous) => askClaude({ client: (client ??= new Anthropic()), betaTool, model: process.env.SONG_MODEL }, title, previous),
     cache: await readCache(),
     save: async (cache) => {
       await mkdir(dirname(CACHE_FILE), { recursive: true });

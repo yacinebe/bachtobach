@@ -239,21 +239,6 @@ h1 {
 }
 
 /* Before and after a level */
-dialog {
-  width: min(760px, calc(100vw - 24px));
-  max-height: calc(100dvh - 24px);
-  padding: 0;
-  overflow: auto;
-  border: 0;
-  border-radius: 18px;
-  background: var(--panel);
-  color: var(--ink);
-}
-
-dialog::backdrop {
-  background: rgb(10 10 14 / 0.78);
-}
-
 dialog h2 {
   margin: 0;
   font-size: clamp(26px, 5vw, 40px);
