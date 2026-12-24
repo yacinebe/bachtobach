@@ -56,12 +56,14 @@
       </div>
       <p id="intro_story"></p>
       <p id="intro_doubt" class="muted" hidden>The song engine was not sure of every note here. If one sounds wrong, <a id="fix">fix it</a>.</p>
+      <p id="intro_challenge" hidden></p>
       <fieldset id="modes">
         <legend>How do you want to play?</legend>
       </fieldset>
       <div class="actions">
         <button class="primary" value="play" autofocus>Start</button>
         <button value="listen">Listen first</button>
+        <a class="button" id="easy" hidden></a>
         <a class="button" href="./levels.html">Levels</a>
       </div>
     </form>
@@ -73,6 +75,7 @@
       <h2 id="result_title"></h2>
       <p id="result_text"></p>
       <dl id="result_numbers"></dl>
+      <p id="result_challenge" role="status" hidden></p>
       <div class="actions" id="result_actions"></div>
     </div>
   </dialog>

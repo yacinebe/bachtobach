@@ -1,7 +1,9 @@
 import { click, loadPiano, noteOff, noteOn, setTempo, startPlayback, stopPlayback } from "./audio.js";
+import { challengeHash, readChallenge } from "./challenge.js";
+import { EASY_STARS, easyVersion } from "./easy.js";
 import { createRun, hardestPhrase, isBlack, keyRange, MODES, multiplier, press, starsFor, tick, toPitch, twoStarMistakes } from "./engine.js";
 import { levels, worlds } from "./levels.js";
-import { loadSongs } from "./songs.js";
+import { loadSongs, saveSong } from "./songs.js";
 import { isOpen, loadProgress, recordResult, starsOf, updateUnlockAll } from "./progress.js";
 import { accuracy, COUNT_IN, createRhythmRun, DRILL_SPEEDS, nextDrillStep, pass, rhythmStars, strike } from "./rhythm.js";
 import { CLEF, drawMelody, xAt } from "./stave.js";
@@ -23,14 +25,22 @@ const VIEWS = { falling: "Falling notes", stave: "Sheet music" };
 const MIN_BPM = 40;
 const MAX_BPM = 220;
 
-const wanted = new URLSearchParams(location.search).get("level");
+const params = new URLSearchParams(location.search);
+const wanted = params.get("level");
+const challenge = readChallenge(location.hash);
 const progress = loadProgress(window.localStorage);
-const mySong = loadSongs(window.localStorage).find((l) => l.id === wanted);
-const level = mySong ?? levels.find((l) => l.id === wanted) ?? levels.find((l) => !starsOf(progress, l.id)) ?? levels[0];
+const mySong = challenge
+  ? loadSongs(window.localStorage).find((l) => l.piece === challenge.level.piece)
+  : loadSongs(window.localStorage).find((l) => l.id === wanted);
+const fullLevel = challenge?.level ?? mySong ?? levels.find((l) => l.id === wanted) ?? levels.find((l) => !starsOf(progress, l.id)) ?? levels[0];
+const isSong = fullLevel.id.startsWith("my-"); // made from a song name, here or by a friend
+const simpler = easyVersion(fullLevel);
+const easy = Boolean(simpler) && (challenge ? challenge.easy : params.has("easy"));
+const level = easy ? simpler : fullLevel;
 const unlockAll = updateUnlockAll(window.localStorage, location.search);
-const isLocked = !mySong && !unlockAll && !isOpen(progress, worlds, level.id);
+const isLocked = !challenge && !isSong && !unlockAll && !isOpen(progress, worlds, level.id);
 
-let mode = readSetting("mode", MODES, "normal");
+let mode = challenge?.mode ?? readSetting("mode", MODES, "normal");
 let names = readSetting("names", NAMES, "letters");
 let view = readSetting("view", VIEWS, "falling");
 let bpm = level.bpm;
@@ -442,12 +452,17 @@ function stopListening() {
 
 function showIntro() {
   $("art").innerHTML = level.picture ? `<img src="${level.picture}" alt="">` : rollSvg(level);
-  $("intro_number").textContent = mySong ? "My songs" : `Level ${level.number}, ${worlds.find((w) => w.id === level.world).title}`;
+  $("intro_number").textContent = (isSong ? "My songs" : `Level ${level.number}, ${worlds.find((w) => w.id === level.world).title}`) + (easy ? ", easy version" : "");
   $("intro_title").textContent = level.title;
   $("intro_composer").textContent = level.composer;
   $("intro_story").textContent = level.story;
   $("intro_doubt").hidden = !mySong || !["medium", "low"].includes(level.confidence);
   if (mySong) $("fix").href = `./edit.html?song=${encodeURIComponent(mySong.id)}`;
+  $("intro_challenge").hidden = !challenge;
+  if (challenge) $("intro_challenge").textContent = `A friend scored ${challenge.score} in ${MODES[challenge.mode].name} mode. Can you beat it?`;
+  $("easy").hidden = !simpler || Boolean(challenge);
+  $("easy").textContent = easy ? "Full version" : "Easy version";
+  $("easy").href = `./game.html?level=${encodeURIComponent(level.id)}${easy ? "" : "&easy=1"}`;
   $("intro").returnValue = "";
   $("intro").showModal();
 }
@@ -461,14 +476,16 @@ function showResultSoon() {
 function showResult() {
   if (drill) return showDrillResult();
   const rhythm = mode === "rhythm";
-  const stars = rhythm ? rhythmStars(run) : starsFor(run);
+  const stars = Math.min(easy ? EASY_STARS : 3, rhythm ? rhythmStars(run) : starsFor(run));
   const won = stars > 0;
-  const saved = won ? recordResult(window.localStorage, level.id, { stars, score: run.score, mode }) : null;
-  const next = mySong ? undefined : levels[level.number]; // numbers start at 1, so this is the one after
+  const isGuest = isSong && !mySong; // a friend's song, not kept yet
+  const saved = won && !isGuest ? recordResult(window.localStorage, level.id, { stars, score: run.score, mode }) : null;
+  const next = isSong ? undefined : levels[level.number]; // numbers start at 1, so this is the one after
   const nextOpen = next && (unlockAll || isOpen(loadProgress(window.localStorage), worlds, next.id));
 
   let text = won ? level.success : `You reached note ${run.furthest} of ${level.notes.length}. Practice mode has no clock.`;
-  if (rhythm) text = rhythmAdvice(stars);
+  if (won && easy && stars === EASY_STARS) text += " Now try the full version for three stars.";
+  else if (rhythm) text = rhythmAdvice(stars);
   else if (won && stars === 3) text += " And not one mistake!";
   else if (won && mode === "practice") text += " Play it in Normal mode to earn more stars.";
   else if (won && stars === 1) text += ` Make at most ${twoStarMistakes(level)} mistake${twoStarMistakes(level) > 1 ? "s" : ""} for two stars.`;
@@ -486,11 +503,26 @@ function showResult() {
   ].map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("");
 
   const phrase = hardestPhrase(run);
+  const mayShare = won && !window.claude; // a page inside claude.ai has no address to send
   const again = '<button id="again">Play again</button>' + (phrase === null ? "" : '<button id="drill">Practise the hard bit</button>');
   $("result_actions").innerHTML = won
-    ? (nextOpen ? `<a class="button primary" href="./game.html?level=${next.id}">Next level</a>` : "") + again + '<a class="button" href="./levels.html">Levels</a>'
+    ? (nextOpen ? `<a class="button primary" href="./game.html?level=${next.id}">Next level</a>` : "") + again
+      + (isGuest ? '<button id="keep">Keep this song</button>' : "") + (mayShare ? '<button id="share">Challenge a friend</button>' : "")
+      + '<a class="button" href="./levels.html">Levels</a>'
     : again + '<a class="button" href="./levels.html">Levels</a>';
   $("again").addEventListener("click", () => $("result").close());
+  $("share")?.addEventListener("click", share);
+  $("keep")?.addEventListener("click", (e) => {
+    saveSong(window.localStorage, challenge.level, challenge.level.asked);
+    e.target.disabled = true;
+    e.target.textContent = "Kept in My songs";
+  });
+  const beaten = challenge && challenge.mode === mode ? run.score - challenge.score : null;
+  $("result_challenge").hidden = !challenge;
+  $("result_challenge").textContent = !challenge ? ""
+    : beaten === null ? `Play in ${MODES[challenge.mode].name} mode to take up the challenge.`
+    : beaten > 0 ? `You beat your friend by ${beaten} points!`
+    : beaten === 0 ? "A tie with your friend!" : `${-beaten} more points to catch your friend.`;
   $("drill")?.addEventListener("click", () => {
     $("result").close("drill");
     startDrill(phrase);
@@ -499,11 +531,30 @@ function showResult() {
   $("result").showModal();
 }
 
+/** Send a link with this score: the phone's share sheet, else the clipboard, else the link itself. */
+async function share() {
+  const url = new URL(`./game.html${challengeHash({ level: fullLevel, score: run.score, mode, easy })}`, location.href).href;
+  const text = `I scored ${run.score} on ${level.title}. Can you beat it?`;
+  const status = $("result_challenge");
+  try {
+    if (navigator.share) return await navigator.share({ text, url });
+    await navigator.clipboard.writeText(`${text} ${url}`);
+    status.textContent = "Link copied. Send it to a friend.";
+  } catch (error) {
+    if (error.name === "AbortError") return; // the player closed the share sheet
+    status.innerHTML = '<input readonly aria-label="Link to send">';
+    status.firstChild.value = url;
+    status.firstChild.select();
+  }
+  status.hidden = false;
+}
+
 function showDrillResult() {
   $("result_stars").innerHTML = "";
   $("result_title").textContent = "You've got it!";
   $("result_text").textContent = "You can play the hard bit at full speed. Now try the whole piece.";
   $("result_numbers").innerHTML = "";
+  $("result_challenge").hidden = true;
   $("result_actions").innerHTML = '<button id="again" class="primary">Play the whole piece</button><a class="button" href="./levels.html">Levels</a>';
   $("again").addEventListener("click", () => $("result").close());
   $("result").returnValue = "";
@@ -589,7 +640,7 @@ function listenToInput() {
 function start() {
   document.title = `${level.title} - Bach to Bach`;
   document.documentElement.style.setProperty("--world", level.color);
-  $("level_text").textContent = mySong ? "My songs" : `Level ${level.number}`;
+  $("level_text").textContent = (isSong ? "My songs" : `Level ${level.number}`) + (easy ? ", easy version" : "");
   $("title_text").textContent = level.title;
   $("modes").insertAdjacentHTML("beforeend", Object.entries(MODES).map(([id, { name, rule }]) =>
     `<label><input type="radio" name="mode" value="${id}" ${id === mode ? "checked" : ""}><span>${name}</span><small>${rule}</small></label>`
@@ -608,5 +659,6 @@ function start() {
   showIntro();
 }
 
+window.addEventListener("hashchange", () => location.reload()); // another challenge link
 if (isLocked) location.replace("./levels.html");
 else start();
