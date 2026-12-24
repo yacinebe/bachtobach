@@ -22,8 +22,18 @@ export function rollSvg(level) {
 }
 
 /** The picture of a level, or its melody when it has none. */
-export const artHtml = (level) => (level.picture ? `<img class="photo" src="${level.picture}" alt="">` : rollSvg(level));
+export const artHtml = (level) => (level.picture ? `<img class="photo" src="${level.picture}" alt=""${level.focus ? ` style="object-position: ${level.focus}"` : ""}>` : rollSvg(level));
 
 export function starsHtml(count) {
   return `<span class="stars" role="img" aria-label="${count} of 3 stars">${"★".repeat(count)}<span class="off">${"★".repeat(3 - count)}</span></span>`;
 }
+
+const SOLFEGE = { C: "Do", D: "Ré", E: "Mi", F: "Fa", G: "Sol", A: "La", B: "Si" };
+const letters = (pitch) => pitch.replace(/\d/, "");
+
+/** The ways to name notes. The choice is kept in this browser as "bachtobach.names". */
+export const NAMES = {
+  letters: { button: "C D E F", of: letters },
+  solfege: { button: "Do Ré Mi Fa", of: (pitch) => letters(pitch).replace(/[A-G]/, (letter) => SOLFEGE[letter]) },
+  none: { button: "No names", of: () => "" },
+};

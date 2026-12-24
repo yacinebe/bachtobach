@@ -15,7 +15,8 @@ const CODE = [
 const MEDIA = [
   "fonts/moderat_stylistic_set_01_bold.ttf",
   "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png",
-  ...["note.png", "musickey.jpg", "brotherjohn.jpg", "bach.jpg", "zelda.jpg", "beatles.jpg", "queen.jpg"].map((name) => `images/${name}`),
+  ...["note.png", "musickey.jpg", "brotherjohn.jpg", "bach.jpg", "zelda.jpg", "beatles.jpg", "queen.jpg",
+    "mary.jpg", "ode.jpg", "moon.jpg", "stars.jpg", "bridge.jpg", "sleigh.jpg", "saints.jpg", "lady.jpg", "pedlar.jpg", "serenade.jpg", "storm.jpg", "mountain.jpg", "cancan.jpg", "piano.jpg", "dance.jpg", "church.jpg", "angels.jpg"].map((name) => `images/${name}`),
   ...[2, 3, 4, 5, 6].flatMap((octave) => ["C", "Ds", "Fs", "A"].map((name) => `samples/piano/${name}${octave}.mp3`)),
 ];
 

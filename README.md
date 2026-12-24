@@ -91,3 +91,9 @@ size and the picture are worked out from the melody. The tests check that the le
 The server is `apps/api/src/song-engine.mjs`.
 
 See [architecture.md](architecture.md) for the planned backend and mobile apps.
+
+## Pictures
+
+The five original level pictures came with the first version of the game, and their rights have not been checked. The other seventeen are public domain works from
+[The Metropolitan Museum of Art's Open Access collection](https://www.metmuseum.org/hubs/open-access), named in `levels.js`
+and on each level's start screen.
